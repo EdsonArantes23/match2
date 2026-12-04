@@ -11,14 +11,34 @@ def commentary_url(mid):
     if not re.fullmatch(r'\d+',str(mid)): raise ValueError('Invalid ESPN match ID')
     return 'https://www.espn.com/soccer/commentary/_/gameId/'+str(mid)
 
+class PageFormatError(ValueError):
+    """Fixed, non-sensitive diagnostic message for an unexpected page."""
+
+MARKER = re.compile(r"""(?:window\s*\[\s*['"]__espnfitt__['"]\s*\]|window\s*\.\s*__espnfitt__)\s*=\s*""")
+
+def page_shape(page):
+    return 'espnfitt_assignment='+str(bool(MARKER.search(page)))+'; espnfitt_token='+str('__espnfitt__' in page)
+
 def content(page):
-    m=re.search(r'''window\[\s*['"]__espnfitt__['"]\s*\]\s*=\s*''',page)
-    if not m: raise ValueError('ESPN page data not found')
-    return json.JSONDecoder().raw_decode(page[m.end():])[0]['page']['content']
+    m=MARKER.search(page)
+    if not m:
+        low=page[:200000].lower()
+        if any(x in low for x in ('access denied','verify you are human','captcha','request blocked','just a moment...')):
+            raise PageFormatError('Page appears to be an access/challenge page; no ESPN data')
+        raise PageFormatError('ESPN embedded data assignment not found in HTML')
+    try:
+        obj=json.JSONDecoder().raw_decode(page[m.end():].lstrip())[0]
+    except json.JSONDecodeError as e:
+        raise PageFormatError('ESPN embedded JSON invalid at position '+str(e.pos)) from None
+    if not isinstance(obj,dict) or not isinstance(obj.get('page'),dict) or not isinstance(obj['page'].get('content'),dict):
+        raise PageFormatError('ESPN JSON has no page.content object')
+    return obj['page']['content']
 
 def fixtures(page):
-    f=content(page)['fixtures']
-    if str(f['team']['id'])!='363': raise ValueError('Wrong ESPN team')
+    f=content(page).get('fixtures')
+    if not isinstance(f,dict): raise PageFormatError('ESPN page.content.fixtures missing')
+    if not isinstance(f.get('team'),dict) or str(f['team'].get('id'))!='363': raise PageFormatError('Wrong or missing ESPN calendar team ID')
+    if not isinstance(f.get('events'),list): raise PageFormatError('ESPN calendar events array missing')
     rows={}
     for x in f['events']:
         teams=x.get('competitors') or x.get('teams') or []
@@ -40,11 +60,17 @@ def clean(text):
 LABELS={'Goal':'⚽ GOAL','Substitution':'🔄 SUBSTITUTION','Yellow Card':'🟨 YELLOW CARD','Red Card':'🟥 RED CARD','Corner Awarded':'🚩 CORNER','Foul':'⚠️ FOUL','Shot Off Target':'🎯 SHOT OFF TARGET','Shot Blocked':'🛡️ BLOCKED SHOT','Shot On Target':'🥅 SHOT ON TARGET','Offside':'🚫 OFFSIDE','Start Delay':'Play delayed','End Delay':'Play resumes','Kickoff':'Kick-off','End Regular Time':'Second half ends'}
 
 def events(page,mid,feed='manual',expected=None):
-    g=content(page)['gamepackage']; teams=g['prsdTms']; home=teams['home']; away=teams['away']; uid=g.get('compUID','')
-    if not re.search(r'(?:^|~)e:'+re.escape(str(mid))+r'(?:~|$)',uid) or not any(str(t.get('id'))=='363' for t in (home,away)): raise ValueError('ESPN match identity mismatch')
-    if expected and (home['displayName']!=expected['home'] or away['displayName']!=expected['away']): raise ValueError('ESPN fixture teams mismatch')
-    c=g.get('mtchCmmntry') or {}; field={'manual':'mnlCmntry','plays':'plays'}[feed]; rows=c.get(field) or []
-    if not isinstance(rows,list): raise ValueError('Unexpected commentary structure')
+    g=content(page).get('gamepackage')
+    if not isinstance(g,dict): raise PageFormatError('ESPN page.content.gamepackage missing')
+    teams=g.get('prsdTms')
+    if not isinstance(teams,dict) or not all(isinstance(teams.get(k),dict) and teams[k].get('displayName') for k in ('home','away')): raise PageFormatError('ESPN home/away team data missing')
+    home=teams['home']; away=teams['away']; uid=str(g.get('compUID') or '')
+    if not re.search(r'(?:^|~)e:'+re.escape(str(mid))+r'(?:~|$)',uid) or not any(str(t.get('id'))=='363' for t in (home,away)): raise PageFormatError('ESPN match identity mismatch')
+    if expected and (home['displayName']!=expected['home'] or away['displayName']!=expected['away']): raise PageFormatError('ESPN fixture teams mismatch')
+    c=g.get('mtchCmmntry') or {}
+    if not isinstance(c,dict): raise PageFormatError('ESPN mtchCmmntry is not an object')
+    field={'manual':'mnlCmntry','plays':'plays'}[feed]; rows=c.get(field) or []
+    if not isinstance(rows,list): raise PageFormatError('Unexpected commentary structure')
     state=g.get('gmInfo',{}).get('gameState',''); out=[]; seen=set(); phase='PRE'
     # The captured ESPN arrays are newest-first. Reverse rather than sort by minute.
     for x in reversed(rows):

@@ -8,7 +8,7 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, InputFile
 from telegram.error import RetryAfter, BadRequest, NetworkError
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 import espn_page as ep
-VERSION='1.0 ESPN LIVE Lab'
+VERSION='1.0.1 ESPN LIVE Lab Diagnostic Fix'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -19,7 +19,10 @@ def render(ev,match,mid,test=False):
     body=body.removeprefix('FACTS:\n')
     return ('🧪 HISTORICAL TEST\n' if test else '')+f'{minute} — {label}\n{match}\n\n{body}\n\n📡 ESPN | Manual Commentary\n{ep.commentary_url(mid)}'
 def safe_exc(e):
-    return 'HTTP '+str(e.response.status_code) if isinstance(e,httpx.HTTPStatusError) else type(e).__name__
+    if isinstance(e,httpx.HTTPStatusError): return 'HTTP '+str(e.response.status_code)
+    if isinstance(e,ep.PageFormatError): return 'PageFormatError: '+str(e)
+    if isinstance(e,ValueError) and str(e) in ('Empty calendar','Unknown match state','Missing match kickoff','Unexpected live match date','Invalid topic','Response too large'): return 'ValueError: '+str(e)
+    return type(e).__name__
 
 class Lab:
     def __init__(self):
@@ -63,7 +66,7 @@ class Lab:
                 if self.get('blocked')=='1': raise PermissionError('Requests stopped after denial')
                 client.cookies.clear()
                 r=await client.get(url,follow_redirects=False)
-                self.log('HTTP',mid,f'{kind} HTTP {r.status_code} {round((time.monotonic()-start)*1000)} ms')
+                self.log('HTTP',mid,f'{kind} HTTP {r.status_code} {round((time.monotonic()-start)*1000)} ms; bytes={len(r.content)}; content_type={r.headers.get("Content-Type","").split(";")[0][:80]}')
                 if r.status_code in (401,403,429) or 300<=r.status_code<400:
                     self.set('blocked',1); self.set('enabled',0)
                     retry=r.headers.get('Retry-After',''); until=time.time()+900
@@ -72,12 +75,13 @@ class Lab:
                     self.set('blocked_until',until); self.last=f'ESPN HTTP {r.status_code}: остановлено. Retry-After: {r.headers.get("Retry-After", "—")}. Не повторять без проверки разрешения.'
                 r.raise_for_status()
                 if len(r.content)>8_000_000: raise ValueError('Response too large')
+                self.log('PAGE_SHAPE',mid,kind+' '+ep.page_shape(r.text))
                 return r.text
         except Exception as e:
             self.log('REQUEST_ERROR',mid,kind+' '+safe_exc(e)); raise
     async def sync(self,client):
         rows=ep.fixtures(await self.page(client,ep.FIXTURES,'calendar'))
-        if not rows: raise ValueError('Empty calendar')
+        if not rows: raise ep.PageFormatError('ESPN calendar has no recognized Chelsea fixtures')
         # Only current calendar rows are candidates; retain previously observed match in matches table.
         self.db.execute('DELETE FROM fixtures')
         self.db.executemany('INSERT INTO fixtures VALUES(?,?)',[(x['espn_id'],json.dumps(x,ensure_ascii=False)) for x in rows]); self.db.commit()
@@ -92,14 +96,14 @@ class Lab:
     def ingest(self,page,mid,expected=None,now=None):
         now=time.time() if now is None else now
         ev,state=ep.events(page,mid,'manual',expected); g=ep.content(page)['gamepackage']; teams=g['prsdTms']; match=teams['home']['displayName']+' vs '+teams['away']['displayName']; gm=g.get('gmInfo',{})
-        if state not in ('pre','in','post'): raise ValueError('Unknown match state')
+        if state not in ('pre','in','post'): raise ep.PageFormatError('Unknown or missing ESPN match state')
         row=self.db.execute('SELECT * FROM matches WHERE mid=?',(mid,)).fetchone()
         if row and row['closed']: return 0
         # Never publish a completed historical match on first encounter.
         if state=='post' and not row:
             self.run('INSERT INTO matches(mid,started,post_at,closed) VALUES(?,?,?,1)',(mid,utc(),now)); self.last='Матч завершён до запуска мониторинга; архив не публикуется'; return 0
         try: kickoff=datetime.fromisoformat(gm['dtTm'].replace('Z','+00:00')).timestamp()
-        except (ValueError,KeyError): raise ValueError('Missing match kickoff')
+        except (ValueError,KeyError,TypeError): raise ep.PageFormatError('Missing or invalid ESPN match kickoff') from None
         if state=='pre' and not -3600<=kickoff-now<=7200: self.last='Ожидает окна матча (2 часа до старта)'; return 0
         if state=='in' and abs(kickoff-now)>6*3600: raise ValueError('Unexpected live match date')
         if not row: self.run('INSERT INTO matches(mid,started) VALUES(?,?)',(mid,utc()))
@@ -125,7 +129,7 @@ class Lab:
             if now-post>=600: self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('CLOSED',mid,'10 min after first post state')
         self.send_wake.set(); return new
     async def poll(self):
-        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0','Accept':'text/html'}) as client:
+        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0.1','Accept':'text/html'}) as client:
             while True:
                 if self.enabled() and self.get('blocked')!='1':
                     try:
@@ -135,13 +139,19 @@ class Lab:
                                 self.next_cal=time.time()+300; self.log('CALENDAR_ERROR','',safe_exc(e))
                                 if self.get('blocked')=='1': raise
                                 self.last='Календарь: '+safe_exc(e)+'; продолжаем известные матчи'
+                                if isinstance(e,ep.PageFormatError) and (not self.fixtures() or 'challenge page' in str(e)): raise
                         for mid,x in self.candidates(time.time()):
                             if not self.enabled(): break
                             page=await self.page(client,ep.commentary_url(mid),'manual',mid)
                             if self.enabled(): self.ingest(page,mid,x)
                     except asyncio.CancelledError: raise
                     except Exception as e:
-                        if self.get('blocked')!='1': self.last='Ошибка: '+safe_exc(e); self.log('POLL_ERROR','',self.last)
+                        if self.get('blocked')!='1':
+                            self.last='Ошибка: '+safe_exc(e)
+                            if isinstance(e,(ValueError,KeyError,TypeError,AttributeError)):
+                                self.set('enabled',0)
+                                self.last+='; LIVE остановлен до проверки формата страницы'
+                            self.log('POLL_ERROR',self.get('pin'),self.last)
                 try: await asyncio.wait_for(self.wake.wait(),timeout=int(self.get('interval','30')))
                 except asyncio.TimeoutError: pass
                 self.wake.clear()
@@ -207,15 +217,32 @@ class Lab:
             if not authorized(): await reply('Проверка сайта требует подтверждённого разрешения (ESPN_COMMENTARY_AUTHORIZED=1).'); return
             if self.enabled(): await reply('LIVE уже идёт; смотрите статус и отчёт, чтобы не создавать лишние запросы.'); return
             try:
-                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0'}) as client:
+                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0.1'}) as client:
+                    if a=='calendar':
+                        rows=await self.sync(client)
+                        await reply(f'Календарь HTTP 200: {len(rows)} матчей'); return
+                    pin=self.get('pin')
+                    if pin:
+                        # A pinned-match diagnostic is independent of the calendar and does not enqueue messages.
+                        p=await self.page(client,ep.commentary_url(pin),'pinned_probe',pin)
+                        m,state=ep.events(p,pin,'manual'); b,_=ep.events(p,pin,'plays')
+                        g=ep.content(p)['gamepackage']; teams=g['prsdTms']; gm=g.get('gmInfo') or {}
+                        if state not in ('pre','in','post'): raise ep.PageFormatError('Unknown or missing ESPN match state')
+                        try: kickoff=datetime.fromisoformat(gm['dtTm'].replace('Z','+00:00'))
+                        except (ValueError,KeyError,TypeError): raise ep.PageFormatError('Missing or invalid ESPN match kickoff') from None
+                        line=f"{teams['home']['displayName']} vs {teams['away']['displayName']} | ID {pin} | HTTP 200 | Manual {len(m)} | Play-by-Play {len(b)} | state={state} | kickoff {kickoff.isoformat()}"
+                        self.last=line; self.log('PROBE_OK',pin,line)
+                        await reply(line+'\nБез публикации в группу. HTTP 200 не гарантирует LIVE.'); return
                     rows=await self.sync(client)
-                    if a=='probe':
-                        p=await self.page(client,ep.commentary_url(ep.HISTORY),'historical',ep.HISTORY); m,state=ep.events(p,ep.HISTORY,'manual'); b,_=ep.events(p,ep.HISTORY,'plays'); lines=[f'Календарь HTTP 200: {len(rows)} матчей',f'Архив HTTP 200: Manual {len(m)}, Play-by-Play {len(b)}, state={state}']
-                        nexts=sorted((x for x in rows if x.get('ts') and x['ts']>time.time()),key=lambda x:x['ts'])
-                        if nexts:
-                            x=nexts[0]; p=await self.page(client,x['url'],'upcoming',x['espn_id']); ev,state=ep.events(p,x['espn_id'],'manual',x); lines.append(f"{x['home']} vs {x['away']} | ID {x['espn_id']} | HTTP 200 | Manual {len(ev)} | {state}")
-                        await reply('\n'.join(lines)+'\nHTTP 200 не гарантирует LIVE.'); return
-            except Exception as e: await reply('Ошибка: '+safe_exc(e)+'\n'+self.last); return
+                    p=await self.page(client,ep.commentary_url(ep.HISTORY),'historical',ep.HISTORY); m,state=ep.events(p,ep.HISTORY,'manual'); b,_=ep.events(p,ep.HISTORY,'plays')
+                    lines=[f'Календарь HTTP 200: {len(rows)} матчей',f'Архив HTTP 200: Manual {len(m)}, Play-by-Play {len(b)}, state={state}']
+                    nexts=sorted((x for x in rows if x.get('ts') and x['ts']>time.time()),key=lambda x:x['ts'])
+                    if nexts:
+                        x=nexts[0]; p=await self.page(client,x['url'],'upcoming',x['espn_id']); ev,state=ep.events(p,x['espn_id'],'manual',x); lines.append(f"{x['home']} vs {x['away']} | ID {x['espn_id']} | HTTP 200 | Manual {len(ev)} | {state}")
+                    await reply('\n'.join(lines)+'\nHTTP 200 не гарантирует LIVE.'); return
+            except Exception as e:
+                self.last='Ошибка диагностики: '+safe_exc(e); self.log('PROBE_ERROR',self.get('pin'),self.last)
+                await reply(self.last+'\nЭкспорт LIVE ZIP содержит HTTP и PAGE_SHAPE.'); return
         elif a=='fixtures':
             rows=sorted((x for x in self.fixtures() if x.get('ts') and x['ts']>time.time()-7200),key=lambda x:x['ts']); await reply(('\n'.join(f"{x['date']} {x['clock']} UTC | {x['home']} – {x['away']} | {x['espn_id']}" for x in rows) or 'Календарь пуст. Обновите.')[:3900]); return
         elif a=='test':
