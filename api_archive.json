@@ -1,1 +1,656 @@
-[["api-lineup-home", "PRE", "📋 STARTING LINEUP", "FACTS:\nChelsea\nFormation: 4-2-3-1\n#1 Emiliano Martínez\n#6 Levi Colwill\n#25 Moisés Caicedo\n#29 Pep Chavarría\n#27 Malo Gusto\n#17 Morgan Rogers\n#45 Romeo Lavia\n#14 Jordan Henderson\n#22 Emmanuel Emegha\n#7 Pedro Neto\n#10 Cole Palmer\nSubstitutes: #34 Josh Acheampong, #32 Mahdi Nicoll-Jazuli, #41 Estêvão, #23 Geovany Quenda, #18 Danny Welbeck, #39 Mike Penders, #2 Marco Palestra, #4 Valentín Barco, #3 Wesley Fofana"], ["api-lineup-away", "PRE", "📋 STARTING LINEUP", "FACTS:\nCrystal Palace\nFormation: 3-4-2-1\n#1 Dean Henderson\n#26 Chris Richards\n#6 Jaydee Canvot\n#8 Jefferson Lerma\n#18 Daichi Kamada\n#20 Adam Wharton\n#3 Tyrick Mitchell\n#25 Anan Khalaili\n#14 Jean-Philippe Mateta\n#10 Yéremy Pino\n#11 Dwight McNeil\nSubstitutes: #19 Will Hughes, #22 Jørgen Strand Larsen, #30 Óscar Mingueza, #33 Ben Chilwell, #21 Honest Ahanor, #9 Eddie Nketiah, #24 Darío Osorio, #23 Quinten Timber, #44 Walter Benítez"], ["api-comment-0", "PRE", "📋 TEAM NEWS", "FACTS:\nLineups are announced and players are warming up."], ["api-comment-1", "0'", "Kick-off", "FACTS:\nFirst Half begins."], ["api-comment-2", "2'", "⚠️ FOUL", "FACTS:\nFoul by Dwight McNeil (Crystal Palace)."], ["api-comment-3", "2'", "👟 FREE KICK", "FACTS:\nMorgan Rogers (Chelsea) wins a free kick on the left wing."], ["api-comment-4", "7'", "⚠️ FOUL", "FACTS:\nFoul by Chris Richards (Crystal Palace)."], ["api-comment-5", "7'", "👟 FREE KICK", "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick in the defensive half."], ["api-comment-6", "8'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Roméo Lavia (Chelsea) right footed shot from outside the box misses to the right."], ["api-comment-7", "9'", "⚠️ FOUL", "FACTS:\nFoul by Adam Wharton (Crystal Palace)."], ["api-comment-8", "9'", "👟 FREE KICK", "FACTS:\nMorgan Rogers (Chelsea) wins a free kick in the attacking half."], ["api-comment-9", "16'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Dwight McNeil (Crystal Palace) left footed shot from outside the box is close, but misses to the left."], ["api-comment-10", "17'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Jean-Philippe Mateta (Crystal Palace) header from the centre of the box misses to the left. Assisted by Yéremy Pino with a through ball."], ["api-comment-11", "22'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Cole Palmer (Chelsea) left footed shot from outside the box misses to the left. Assisted by Emmanuel Emegha."], ["api-comment-12", "24'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Dwight McNeil (Crystal Palace) header from the centre of the box is close, but misses to the right. Assisted by Yéremy Pino with a cross."], ["api-comment-13", "25'", "⚠️ FOUL", "FACTS:\nJaydee Canvot (Crystal Palace)."], ["api-comment-14", "25'", "👟 FREE KICK", "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick in the defensive half."], ["api-comment-15", "26'", "👟 FREE KICK", "FACTS:\nJefferson Lerma (Crystal Palace) wins a free kick in the defensive half."], ["api-comment-16", "26'", "⚠️ FOUL", "FACTS:\nFoul by Emmanuel Emegha (Chelsea)."], ["api-comment-17", "27'", "⚠️ FOUL", "FACTS:\nFoul by Yéremy Pino (Crystal Palace)."], ["api-comment-18", "27'", "👟 FREE KICK", "FACTS:\nMalo Gusto (Chelsea) wins a free kick in the defensive half."], ["api-comment-19", "28'", "⚠️ FOUL", "FACTS:\nFoul by Adam Wharton (Crystal Palace)."], ["api-comment-20", "28'", "👟 FREE KICK", "FACTS:\nPep Chavarría (Chelsea) wins a free kick on the left wing."], ["api-comment-21", "28'", "🟨 YELLOW CARD", "FACTS:\nAdam Wharton (Crystal Palace) is shown the yellow card for a bad foul."], ["api-comment-22", "33'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Pedro Neto (Chelsea) right footed shot from the left side of the box is blocked."], ["api-comment-23", "33'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."], ["api-comment-24", "34'", "🧤 SAVE", "FACTS:\nAttempt saved. Cole Palmer (Chelsea) left footed shot from outside the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Morgan Rogers."], ["api-comment-25", "34'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Emmanuel Emegha (Chelsea) header from the centre of the box is blocked. Assisted by Morgan Rogers with a cross."], ["api-comment-26", "34'", "🧤 SAVE", "FACTS:\nAttempt saved. Morgan Rogers (Chelsea) right footed shot from outside the box is saved in the bottom right corner by Dean Henderson (Crystal Palace)."], ["api-comment-27", "35'", "👟 FREE KICK", "FACTS:\nYéremy Pino (Crystal Palace) wins a free kick in the defensive half."], ["api-comment-28", "35'", "⚠️ FOUL", "FACTS:\nFoul by Malo Gusto (Chelsea)."], ["api-comment-29", "36'", "⚠️ FOUL", "FACTS:\nFoul by Jean-Philippe Mateta (Crystal Palace)."], ["api-comment-30", "36'", "👟 FREE KICK", "FACTS:\nEmiliano Martínez (Chelsea) wins a free kick in the defensive half."], ["api-comment-31", "38'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Malo Gusto (Chelsea) right footed shot from the centre of the box is blocked. Assisted by Emmanuel Emegha."], ["api-comment-32", "42'", "🧤 SAVE", "FACTS:\nAttempt saved. Emmanuel Emegha (Chelsea) left footed shot from the left side of the box is saved in the centre of the goal by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."], ["api-comment-33", "43'", "⚠️ FOUL", "FACTS:\nFoul by Chris Richards (Crystal Palace)."], ["api-comment-34", "43'", "👟 FREE KICK", "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick on the right wing."], ["api-comment-35", "43'", "🟨 YELLOW CARD", "FACTS:\nChris Richards (Crystal Palace) is shown the yellow card for a bad foul."], ["api-comment-36", "45'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Tyrick Mitchell."], ["api-comment-37", "45'", "🧤 SAVE", "FACTS:\nAttempt saved. Cole Palmer (Chelsea) left footed shot from outside the box is saved in the bottom right corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."], ["api-comment-38", "45'", "🚫 OFFSIDE", "FACTS:\nOffside, Chelsea. Jordan Henderson is caught offside."], ["api-comment-39", "45'", "⏱️ ADDED TIME", "FACTS:\nFourth official has announced 1 minutes of added time."], ["api-comment-40", "45+2'", "Half-time", "FACTS:\nFirst Half ends, Chelsea 0, Crystal Palace 0."], ["api-comment-41", "46'", "Second half begins", "FACTS:\nSecond Half begins Chelsea 0, Crystal Palace 0."], ["api-comment-42", "46'", "👟 FREE KICK", "FACTS:\nDaichi Kamada (Crystal Palace) wins a free kick in the defensive half."], ["api-comment-43", "46'", "⚠️ FOUL", "FACTS:\nFoul by Jordan Henderson (Chelsea)."], ["api-comment-44", "49'", "🧤 SAVE", "FACTS:\nAttempt saved. Yéremy Pino (Crystal Palace) right footed shot from outside the box is saved in the bottom right corner by Emiliano Martínez (Chelsea). Assisted by Anan Khalaili with a cross."], ["api-comment-45", "49'", "⚽ GOAL — Crystal Palace", "FACTS:\nScorer: Jean-Philippe Mateta\nChelsea 0–1 Crystal Palace\nGoal! Chelsea 0, Crystal Palace 1. Jean-Philippe Mateta (Crystal Palace) left footed shot from very close range to the centre of the goal."], ["api-comment-46", "50'", "🔄 SUBSTITUTION", "FACTS:\nON: Ben Chilwell\nOFF: Tyrick Mitchell\nSubstitution, Crystal Palace. Ben Chilwell replaces Tyrick Mitchell."], ["api-comment-47", "56'", "🧤 SAVE", "FACTS:\nAttempt saved. Morgan Rogers (Chelsea) header from the centre of the box is saved in the top centre of the goal by Dean Henderson (Crystal Palace). Assisted by Cole Palmer with a cross."], ["api-comment-48", "56'", "⏳ PLAY DELAYED", "FACTS:\nDelay in match because of an injury Morgan Rogers (Chelsea)."], ["api-comment-49", "57'", "▶️ PLAY RESUMES", "FACTS:\nDelay over. They are ready to continue."], ["api-comment-50", "62'", "🔄 SUBSTITUTION", "FACTS:\nON: Josh Acheampong\nOFF: Jordan Henderson\nSubstitution, Chelsea. Josh Acheampong replaces Jordan Henderson."], ["api-comment-51", "62'", "🔄 SUBSTITUTION", "FACTS:\nON: Estêvão\nOFF: Malo Gusto\nSubstitution, Chelsea. Estêvão replaces Malo Gusto."], ["api-comment-52", "63'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."], ["api-comment-53", "65'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Dwight McNeil."], ["api-comment-54", "66'", "🧤 SAVE", "FACTS:\nAttempt saved. Estêvão (Chelsea) left footed shot from outside the box is saved in the centre of the goal by Dean Henderson (Crystal Palace). Assisted by Morgan Rogers."], ["api-comment-55", "68'", "👟 FREE KICK", "FACTS:\nYéremy Pino (Crystal Palace) wins a free kick on the right wing."], ["api-comment-56", "68'", "⚠️ FOUL", "FACTS:\nFoul by Moisés Caicedo (Chelsea)."], ["api-comment-57", "68'", "🟨 YELLOW CARD", "FACTS:\nMoisés Caicedo (Chelsea) is shown the yellow card."], ["api-comment-58", "69'", "🔄 SUBSTITUTION", "FACTS:\nON: Quinten Timber\nOFF: Yéremy Pino\nSubstitution, Crystal Palace. Quinten Timber replaces Yéremy Pino."], ["api-comment-59", "69'", "🔄 SUBSTITUTION", "FACTS:\nON: Jørgen Strand Larsen\nOFF: Jean-Philippe Mateta\nSubstitution, Crystal Palace. Jørgen Strand Larsen replaces Jean-Philippe Mateta."], ["api-comment-60", "71'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Levi Colwill (Chelsea) right footed shot from outside the box is blocked. Assisted by Pep Chavarría."], ["api-comment-61", "71'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Daichi Kamada."], ["api-comment-62", "72'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Dean Henderson."], ["api-comment-63", "72'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Moisés Caicedo (Chelsea) right footed shot from the centre of the box is blocked. Assisted by Morgan Rogers."], ["api-comment-64", "73'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Pedro Neto (Chelsea) right footed shot from outside the box is high and wide to the right. Assisted by Cole Palmer."], ["api-comment-65", "75'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Emmanuel Emegha (Chelsea) header from the centre of the box is too high. Assisted by Cole Palmer with a cross."], ["api-comment-66", "75'", "⚠️ FOUL", "FACTS:\nFoul by Dwight McNeil (Crystal Palace)."], ["api-comment-67", "75'", "👟 FREE KICK", "FACTS:\nPep Chavarría (Chelsea) wins a free kick in the defensive half."], ["api-comment-68", "76'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."], ["api-comment-69", "76'", "🔄 SUBSTITUTION", "FACTS:\nON: Danny Welbeck\nOFF: Romeo Lavia\nSubstitution, Chelsea. Danny Welbeck replaces Roméo Lavia."], ["api-comment-70", "77'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Emmanuel Emegha (Chelsea) header from the left side of the box is high and wide to the left. Assisted by Morgan Rogers with a cross following a corner."], ["api-comment-71", "78'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Adam Wharton (Crystal Palace) left footed shot from outside the box is blocked. Assisted by Quinten Timber."], ["api-comment-72", "78'", "🚩 CORNER", "FACTS:\nCorner, Crystal Palace. Conceded by Josh Acheampong."], ["api-comment-73", "78'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Adam Wharton (Crystal Palace) left footed shot from the centre of the box is blocked."], ["api-comment-74", "78'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Jørgen Strand Larsen (Crystal Palace) right footed shot from the right side of the six yard box is blocked."], ["api-comment-75", "79'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Ben Chilwell."], ["api-comment-76", "80'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Anan Khalaili."], ["api-comment-77", "81'", "🧤 SAVE", "FACTS:\nAttempt saved. Emmanuel Emegha (Chelsea) right footed shot from the centre of the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."], ["api-comment-78", "81'", "🧤 SAVE", "FACTS:\nAttempt saved. Levi Colwill (Chelsea) header from the centre of the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto with a cross."], ["api-comment-79", "81'", "🚫 OFFSIDE", "FACTS:\nOffside, Chelsea. Josh Acheampong is caught offside."], ["api-comment-80", "82'", "🚫 OFFSIDE", "FACTS:\nOffside, Crystal Palace. Dwight McNeil is caught offside."], ["api-comment-81", "83'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Ben Chilwell."], ["api-comment-82", "83'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Danny Welbeck (Chelsea) header from the right side of the six yard box is blocked. Assisted by Estêvão with a cross."], ["api-comment-83", "84'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Jaydee Canvot."], ["api-comment-84", "84'", "🔄 SUBSTITUTION", "FACTS:\nON: Valentín Barco\nOFF: Pep Chavarría\nSubstitution, Chelsea. Valentín Barco replaces Pep Chavarría."], ["api-comment-85", "85'", "⚠️ FOUL", "FACTS:\nFoul by Jørgen Strand Larsen (Crystal Palace)."], ["api-comment-86", "85'", "👟 FREE KICK", "FACTS:\nJosh Acheampong (Chelsea) wins a free kick in the defensive half."], ["api-comment-87", "86'", "⚠️ FOUL", "FACTS:\nFoul by Ben Chilwell (Crystal Palace)."], ["api-comment-88", "86'", "👟 FREE KICK", "FACTS:\nEstêvão (Chelsea) wins a free kick on the right wing."], ["api-comment-89", "86'", "🟨 YELLOW CARD", "FACTS:\nBen Chilwell (Crystal Palace) is shown the yellow card for a bad foul."], ["api-comment-90", "86'", "🔄 SUBSTITUTION", "FACTS:\nON: Will Hughes\nOFF: Dwight McNeil\nSubstitution, Crystal Palace. Will Hughes replaces Dwight McNeil."], ["api-comment-91", "88'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Jørgen Strand Larsen (Crystal Palace) right footed shot from outside the box is close, but misses to the right. Assisted by Will Hughes."], ["api-comment-92", "89'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Estêvão (Chelsea) left footed shot from outside the box is high and wide to the left. Assisted by Cole Palmer."], ["api-comment-93", "90'", "⚠️ FOUL", "FACTS:\nFoul by Jørgen Strand Larsen (Crystal Palace)."], ["api-comment-94", "90'", "👟 FREE KICK", "FACTS:\nJosh Acheampong (Chelsea) wins a free kick in the defensive half."], ["api-comment-95", "90'", "🟨 YELLOW CARD", "FACTS:\nJørgen Strand Larsen (Crystal Palace) is shown the yellow card for a bad foul."], ["api-comment-96", "90'", "⏱️ ADDED TIME", "FACTS:\nFourth official has announced 5 minutes of added time."], ["api-comment-97", "90+1'", "⏳ PLAY DELAYED", "FACTS:\nDelay in match because of an injury Adam Wharton (Crystal Palace)."], ["api-comment-98", "90+2'", "▶️ PLAY RESUMES", "FACTS:\nDelay over. They are ready to continue."], ["api-comment-99", "90+4'", "🎯 SHOT OFF TARGET", "FACTS:\nAttempt missed. Josh Acheampong (Chelsea) header from the centre of the box misses to the left. Assisted by Valentín Barco with a cross."], ["api-comment-100", "90+4'", "⚽ GOAL — Chelsea", "FACTS:\nScorer: Levi Colwill\nAssist: Josh Acheampong\nChelsea 1–1 Crystal Palace\nGoal! Chelsea 1, Crystal Palace 1. Levi Colwill (Chelsea) right footed shot from the centre of the box to the bottom left corner. Assisted by Josh Acheampong."], ["api-comment-101", "90+6'", "🛡️ BLOCKED SHOT", "FACTS:\nAttempt blocked. Cole Palmer (Chelsea) left footed shot from outside the box is blocked."], ["api-comment-102", "90+6'", "🚩 CORNER", "FACTS:\nCorner, Chelsea. Conceded by Quinten Timber."], ["api-comment-103", "90+6'", "⚽ GOAL — Chelsea", "FACTS:\nScorer: Estêvão\nAssist: Valentín Barco\nChelsea 2–1 Crystal Palace\nGoal! Chelsea 2, Crystal Palace 1. Estêvão (Chelsea) right footed shot from a difficult angle on the right to the bottom right corner. Assisted by Valentín Barco."], ["api-comment-104", "90+8'", "🚫 OFFSIDE", "FACTS:\nOffside, Crystal Palace. Daichi Kamada is caught offside."], ["api-comment-105", "90+8'", "End of second half", "FACTS:\nSecond Half ends, Chelsea 2, Crystal Palace 1."], ["api-comment-106", "FT", "🏁 FULL-TIME", "FACTS:\nMatch ends, Chelsea 2, Crystal Palace 1."], ["api-final", "FT", "📊 FINAL SCORE & STATISTICS", "FACTS:\nChelsea 2–1 Crystal Palace\nScorers: 49' Jean-Philippe Mateta (Crystal Palace); 90+4' Levi Colwill (Chelsea); 90+6' Estêvão (Chelsea)\nPossession (%): 73.2–26.8\nShots: 24–9\nShots on target: 10–2\nBlocked shots: 7–3\nCorners: 12–1\nOffsides: 2–2\nFouls: 4–12\nYellow cards: 1–4\nRed cards: 0–0\nSaves: 1–8\nAccurate passes: 619–184\nPasses: 716–263\nAccurate crosses: 12–3\nCrosses: 37–8\nInterceptions: 3–12\nTackles: 15–13\nClearances: 11–48"]]
+[
+  [
+    "api-lineup-home",
+    "PRE",
+    "📋 STARTING LINEUP",
+    "FACTS:\nChelsea\nFormation: 4-2-3-1\n#1 Emiliano Martínez\n#6 Levi Colwill\n#25 Moisés Caicedo\n#29 Pep Chavarría\n#27 Malo Gusto\n#17 Morgan Rogers\n#45 Romeo Lavia\n#14 Jordan Henderson\n#22 Emmanuel Emegha\n#7 Pedro Neto\n#10 Cole Palmer\nSubstitutes: #34 Josh Acheampong, #32 Mahdi Nicoll-Jazuli, #41 Estêvão, #23 Geovany Quenda, #18 Danny Welbeck, #39 Mike Penders, #2 Marco Palestra, #4 Valentín Barco, #3 Wesley Fofana"
+  ],
+  [
+    "api-lineup-away",
+    "PRE",
+    "📋 STARTING LINEUP",
+    "FACTS:\nCrystal Palace\nFormation: 3-4-2-1\n#1 Dean Henderson\n#26 Chris Richards\n#6 Jaydee Canvot\n#8 Jefferson Lerma\n#18 Daichi Kamada\n#20 Adam Wharton\n#3 Tyrick Mitchell\n#25 Anan Khalaili\n#14 Jean-Philippe Mateta\n#10 Yéremy Pino\n#11 Dwight McNeil\nSubstitutes: #19 Will Hughes, #22 Jørgen Strand Larsen, #30 Óscar Mingueza, #33 Ben Chilwell, #21 Honest Ahanor, #9 Eddie Nketiah, #24 Darío Osorio, #23 Quinten Timber, #44 Walter Benítez"
+  ],
+  [
+    "api-phase-team-news",
+    "PRE",
+    "📋 TEAM NEWS",
+    "FACTS:\nLineups are announced and players are warming up."
+  ],
+  [
+    "api-play-55974751-main",
+    "0'",
+    "▶️ KICK-OFF",
+    "FACTS:\nFirst Half begins."
+  ],
+  [
+    "api-play-55974836-main",
+    "2'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Dwight McNeil (Crystal Palace)."
+  ],
+  [
+    "api-play-55974836-free-kick",
+    "2'",
+    "👟 FREE KICK",
+    "FACTS:\nMorgan Rogers (Chelsea) wins a free kick on the left wing."
+  ],
+  [
+    "api-play-55975394-main",
+    "7'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Chris Richards (Crystal Palace)."
+  ],
+  [
+    "api-play-55975394-free-kick",
+    "7'",
+    "👟 FREE KICK",
+    "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55975528-main",
+    "8'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Roméo Lavia (Chelsea) right footed shot from outside the box misses to the right."
+  ],
+  [
+    "api-play-55975784-main",
+    "9'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Adam Wharton (Crystal Palace)."
+  ],
+  [
+    "api-play-55975784-free-kick",
+    "9'",
+    "👟 FREE KICK",
+    "FACTS:\nMorgan Rogers (Chelsea) wins a free kick in the attacking half."
+  ],
+  [
+    "api-play-55976415-main",
+    "16'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Dwight McNeil (Crystal Palace) left footed shot from outside the box is close, but misses to the left."
+  ],
+  [
+    "api-play-55976644-main",
+    "17'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Jean-Philippe Mateta (Crystal Palace) header from the centre of the box misses to the left. Assisted by Yéremy Pino with a through ball."
+  ],
+  [
+    "api-play-55977181-main",
+    "22'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Cole Palmer (Chelsea) left footed shot from outside the box misses to the left. Assisted by Emmanuel Emegha."
+  ],
+  [
+    "api-play-55977338-main",
+    "24'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Dwight McNeil (Crystal Palace) header from the centre of the box is close, but misses to the right. Assisted by Yéremy Pino with a cross."
+  ],
+  [
+    "api-play-55977584-main",
+    "25'",
+    "⚠️ FOUL",
+    "FACTS:\nJaydee Canvot (Crystal Palace)."
+  ],
+  [
+    "api-play-55977584-free-kick",
+    "25'",
+    "👟 FREE KICK",
+    "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55977596-free-kick",
+    "26'",
+    "👟 FREE KICK",
+    "FACTS:\nJefferson Lerma (Crystal Palace) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55977596-main",
+    "26'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Emmanuel Emegha (Chelsea)."
+  ],
+  [
+    "api-play-55977598-main",
+    "27'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Yéremy Pino (Crystal Palace)."
+  ],
+  [
+    "api-play-55977598-free-kick",
+    "27'",
+    "👟 FREE KICK",
+    "FACTS:\nMalo Gusto (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55977678-main",
+    "28'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Adam Wharton (Crystal Palace)."
+  ],
+  [
+    "api-play-55977678-free-kick",
+    "28'",
+    "👟 FREE KICK",
+    "FACTS:\nPep Chavarría (Chelsea) wins a free kick on the left wing."
+  ],
+  [
+    "api-play-55977679-main",
+    "28'",
+    "🟨 YELLOW CARD",
+    "FACTS:\nAdam Wharton (Crystal Palace) is shown the yellow card for a bad foul."
+  ],
+  [
+    "api-play-55978015-main",
+    "33'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Pedro Neto (Chelsea) right footed shot from the left side of the box is blocked."
+  ],
+  [
+    "api-play-55978017-main",
+    "33'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."
+  ],
+  [
+    "api-play-55978180-main",
+    "34'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Cole Palmer (Chelsea) left footed shot from outside the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Morgan Rogers."
+  ],
+  [
+    "api-play-55978184-main",
+    "34'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Emmanuel Emegha (Chelsea) header from the centre of the box is blocked. Assisted by Morgan Rogers with a cross."
+  ],
+  [
+    "api-play-55978186-main",
+    "34'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Morgan Rogers (Chelsea) right footed shot from outside the box is saved in the bottom right corner by Dean Henderson (Crystal Palace)."
+  ],
+  [
+    "api-play-55979735-free-kick",
+    "35'",
+    "👟 FREE KICK",
+    "FACTS:\nYéremy Pino (Crystal Palace) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55979735-main",
+    "35'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Malo Gusto (Chelsea)."
+  ],
+  [
+    "api-play-55978346-main",
+    "36'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Jean-Philippe Mateta (Crystal Palace)."
+  ],
+  [
+    "api-play-55978346-free-kick",
+    "36'",
+    "👟 FREE KICK",
+    "FACTS:\nEmiliano Martínez (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55978688-main",
+    "38'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Malo Gusto (Chelsea) right footed shot from the centre of the box is blocked. Assisted by Emmanuel Emegha."
+  ],
+  [
+    "api-play-55979119-main",
+    "42'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Emmanuel Emegha (Chelsea) left footed shot from the left side of the box is saved in the centre of the goal by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."
+  ],
+  [
+    "api-play-55979244-main",
+    "43'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Chris Richards (Crystal Palace)."
+  ],
+  [
+    "api-play-55979244-free-kick",
+    "43'",
+    "👟 FREE KICK",
+    "FACTS:\nEmmanuel Emegha (Chelsea) wins a free kick on the right wing."
+  ],
+  [
+    "api-play-55979358-main",
+    "43'",
+    "🟨 YELLOW CARD",
+    "FACTS:\nChris Richards (Crystal Palace) is shown the yellow card for a bad foul."
+  ],
+  [
+    "api-play-55979390-main",
+    "45'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Tyrick Mitchell."
+  ],
+  [
+    "api-play-55979491-main",
+    "45'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Cole Palmer (Chelsea) left footed shot from outside the box is saved in the bottom right corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."
+  ],
+  [
+    "api-play-55979493-main",
+    "45'",
+    "🚫 OFFSIDE",
+    "FACTS:\nOffside, Chelsea. Jordan Henderson is caught offside."
+  ],
+  [
+    "api-phase-added-first",
+    "45'",
+    "⏱️ ADDED TIME",
+    "FACTS:\nFourth official has announced 1 minutes of added time."
+  ],
+  [
+    "api-phase-halftime",
+    "45+2'",
+    "⏸ HALF-TIME",
+    "FACTS:\nFirst Half ends, Chelsea 0, Crystal Palace 0."
+  ],
+  [
+    "api-phase-second-half",
+    "46'",
+    "▶️ SECOND HALF UNDERWAY",
+    "FACTS:\nSecond Half begins Chelsea 0, Crystal Palace 0."
+  ],
+  [
+    "api-play-55981580-free-kick",
+    "46'",
+    "👟 FREE KICK",
+    "FACTS:\nDaichi Kamada (Crystal Palace) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55981580-main",
+    "46'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Jordan Henderson (Chelsea)."
+  ],
+  [
+    "api-play-55982080-main",
+    "49'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Yéremy Pino (Crystal Palace) right footed shot from outside the box is saved in the bottom right corner by Emiliano Martínez (Chelsea). Assisted by Anan Khalaili with a cross."
+  ],
+  [
+    "api-play-55982082-main",
+    "49'",
+    "⚽ GOAL — Crystal Palace",
+    "FACTS:\nScorer: #14 Jean-Philippe Mateta\nChelsea 0–1 Crystal Palace\nGoal! Chelsea 0, Crystal Palace 1. Jean-Philippe Mateta (Crystal Palace) left footed shot from very close range to the centre of the goal."
+  ],
+  [
+    "api-play-55982351-main",
+    "50'",
+    "🔄 SUBSTITUTION — Crystal Palace",
+    "FACTS:\n🟢 ON: #33 Ben Chilwell\n🔴 OFF: #3 Tyrick Mitchell\nSubstitution, Crystal Palace. Ben Chilwell replaces Tyrick Mitchell."
+  ],
+  [
+    "api-play-55983480-main",
+    "56'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Morgan Rogers (Chelsea) header from the centre of the box is saved in the top centre of the goal by Dean Henderson (Crystal Palace). Assisted by Cole Palmer with a cross."
+  ],
+  [
+    "api-play-55983744-main",
+    "56'",
+    "⏳ PLAY DELAYED",
+    "FACTS:\nDelay in match because of an injury Morgan Rogers (Chelsea)."
+  ],
+  [
+    "api-play-55983747-main",
+    "57'",
+    "▶️ PLAY RESUMES",
+    "FACTS:\nDelay over. They are ready to continue."
+  ],
+  [
+    "api-play-55984494-main",
+    "62'",
+    "🔄 SUBSTITUTION — Chelsea",
+    "FACTS:\n🟢 ON: #34 Josh Acheampong\n🔴 OFF: #14 Jordan Henderson\nSubstitution, Chelsea. Josh Acheampong replaces Jordan Henderson."
+  ],
+  [
+    "api-play-55984431-main",
+    "62'",
+    "🔄 SUBSTITUTION — Chelsea",
+    "FACTS:\n🟢 ON: #41 Estêvão\n🔴 OFF: #27 Malo Gusto\nSubstitution, Chelsea. Estêvão replaces Malo Gusto."
+  ],
+  [
+    "api-play-55984603-main",
+    "63'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."
+  ],
+  [
+    "api-play-55984764-main",
+    "65'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Dwight McNeil."
+  ],
+  [
+    "api-play-55985092-main",
+    "66'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Estêvão (Chelsea) left footed shot from outside the box is saved in the centre of the goal by Dean Henderson (Crystal Palace). Assisted by Morgan Rogers."
+  ],
+  [
+    "api-play-55985449-free-kick",
+    "68'",
+    "👟 FREE KICK",
+    "FACTS:\nYéremy Pino (Crystal Palace) wins a free kick on the right wing."
+  ],
+  [
+    "api-play-55985449-main",
+    "68'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Moisés Caicedo (Chelsea)."
+  ],
+  [
+    "api-play-55985450-main",
+    "68'",
+    "🟨 YELLOW CARD",
+    "FACTS:\nMoisés Caicedo (Chelsea) is shown the yellow card."
+  ],
+  [
+    "api-play-55985453-main",
+    "69'",
+    "🔄 SUBSTITUTION — Crystal Palace",
+    "FACTS:\n🟢 ON: #23 Quinten Timber\n🔴 OFF: #10 Yéremy Pino\nSubstitution, Crystal Palace. Quinten Timber replaces Yéremy Pino."
+  ],
+  [
+    "api-play-55985731-main",
+    "69'",
+    "🔄 SUBSTITUTION — Crystal Palace",
+    "FACTS:\n🟢 ON: #22 Jørgen Strand Larsen\n🔴 OFF: #14 Jean-Philippe Mateta\nSubstitution, Crystal Palace. Jørgen Strand Larsen replaces Jean-Philippe Mateta."
+  ],
+  [
+    "api-play-55985783-main",
+    "71'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Levi Colwill (Chelsea) right footed shot from outside the box is blocked. Assisted by Pep Chavarría."
+  ],
+  [
+    "api-play-55985785-main",
+    "71'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Daichi Kamada."
+  ],
+  [
+    "api-play-55985789-main",
+    "72'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Dean Henderson."
+  ],
+  [
+    "api-play-55986009-main",
+    "72'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Moisés Caicedo (Chelsea) right footed shot from the centre of the box is blocked. Assisted by Morgan Rogers."
+  ],
+  [
+    "api-play-55986022-main",
+    "73'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Pedro Neto (Chelsea) right footed shot from outside the box is high and wide to the right. Assisted by Cole Palmer."
+  ],
+  [
+    "api-play-55986287-main",
+    "75'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Emmanuel Emegha (Chelsea) header from the centre of the box is too high. Assisted by Cole Palmer with a cross."
+  ],
+  [
+    "api-play-55986417-main",
+    "75'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Dwight McNeil (Crystal Palace)."
+  ],
+  [
+    "api-play-55986417-free-kick",
+    "75'",
+    "👟 FREE KICK",
+    "FACTS:\nPep Chavarría (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55986574-main",
+    "76'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Jefferson Lerma."
+  ],
+  [
+    "api-play-55986427-main",
+    "76'",
+    "🔄 SUBSTITUTION — Chelsea",
+    "FACTS:\n🟢 ON: #18 Danny Welbeck\n🔴 OFF: #45 Romeo Lavia\nSubstitution, Chelsea. Danny Welbeck replaces Roméo Lavia."
+  ],
+  [
+    "api-play-55986577-main",
+    "77'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Emmanuel Emegha (Chelsea) header from the left side of the box is high and wide to the left. Assisted by Morgan Rogers with a cross following a corner."
+  ],
+  [
+    "api-play-55986747-main",
+    "78'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Adam Wharton (Crystal Palace) left footed shot from outside the box is blocked. Assisted by Quinten Timber."
+  ],
+  [
+    "api-play-55986749-main",
+    "78'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Crystal Palace. Conceded by Josh Acheampong."
+  ],
+  [
+    "api-play-55986752-main",
+    "78'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Adam Wharton (Crystal Palace) left footed shot from the centre of the box is blocked."
+  ],
+  [
+    "api-play-55986754-main",
+    "78'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Jørgen Strand Larsen (Crystal Palace) right footed shot from the right side of the six yard box is blocked."
+  ],
+  [
+    "api-play-55986880-main",
+    "79'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Ben Chilwell."
+  ],
+  [
+    "api-play-55986984-main",
+    "80'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Anan Khalaili."
+  ],
+  [
+    "api-play-55986998-main",
+    "81'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Emmanuel Emegha (Chelsea) right footed shot from the centre of the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto."
+  ],
+  [
+    "api-play-55987062-main",
+    "81'",
+    "🧤 SAVE",
+    "FACTS:\nAttempt saved. Levi Colwill (Chelsea) header from the centre of the box is saved in the bottom left corner by Dean Henderson (Crystal Palace). Assisted by Pedro Neto with a cross."
+  ],
+  [
+    "api-play-55987064-main",
+    "81'",
+    "🚫 OFFSIDE",
+    "FACTS:\nOffside, Chelsea. Josh Acheampong is caught offside."
+  ],
+  [
+    "api-play-55987155-main",
+    "82'",
+    "🚫 OFFSIDE",
+    "FACTS:\nOffside, Crystal Palace. Dwight McNeil is caught offside."
+  ],
+  [
+    "api-play-55987179-main",
+    "83'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Ben Chilwell."
+  ],
+  [
+    "api-play-55987415-main",
+    "83'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Danny Welbeck (Chelsea) header from the right side of the six yard box is blocked. Assisted by Estêvão with a cross."
+  ],
+  [
+    "api-play-55987422-main",
+    "84'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Jaydee Canvot."
+  ],
+  [
+    "api-play-55987687-main",
+    "84'",
+    "🔄 SUBSTITUTION — Chelsea",
+    "FACTS:\n🟢 ON: #4 Valentín Barco\n🔴 OFF: #29 Pep Chavarría\nSubstitution, Chelsea. Valentín Barco replaces Pep Chavarría."
+  ],
+  [
+    "api-play-55989047-main",
+    "85'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Jørgen Strand Larsen (Crystal Palace)."
+  ],
+  [
+    "api-play-55989047-free-kick",
+    "85'",
+    "👟 FREE KICK",
+    "FACTS:\nJosh Acheampong (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55987666-main",
+    "86'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Ben Chilwell (Crystal Palace)."
+  ],
+  [
+    "api-play-55987666-free-kick",
+    "86'",
+    "👟 FREE KICK",
+    "FACTS:\nEstêvão (Chelsea) wins a free kick on the right wing."
+  ],
+  [
+    "api-play-55987743-main",
+    "86'",
+    "🟨 YELLOW CARD",
+    "FACTS:\nBen Chilwell (Crystal Palace) is shown the yellow card for a bad foul."
+  ],
+  [
+    "api-play-55987755-main",
+    "86'",
+    "🔄 SUBSTITUTION — Crystal Palace",
+    "FACTS:\n🟢 ON: #19 Will Hughes\n🔴 OFF: #11 Dwight McNeil\nSubstitution, Crystal Palace. Will Hughes replaces Dwight McNeil."
+  ],
+  [
+    "api-play-55988076-main",
+    "88'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Jørgen Strand Larsen (Crystal Palace) right footed shot from outside the box is close, but misses to the right. Assisted by Will Hughes."
+  ],
+  [
+    "api-play-55988191-main",
+    "89'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Estêvão (Chelsea) left footed shot from outside the box is high and wide to the left. Assisted by Cole Palmer."
+  ],
+  [
+    "api-play-55988199-main",
+    "90'",
+    "⚠️ FOUL",
+    "FACTS:\nFoul by Jørgen Strand Larsen (Crystal Palace)."
+  ],
+  [
+    "api-play-55988199-free-kick",
+    "90'",
+    "👟 FREE KICK",
+    "FACTS:\nJosh Acheampong (Chelsea) wins a free kick in the defensive half."
+  ],
+  [
+    "api-play-55988321-main",
+    "90'",
+    "🟨 YELLOW CARD",
+    "FACTS:\nJørgen Strand Larsen (Crystal Palace) is shown the yellow card for a bad foul."
+  ],
+  [
+    "api-phase-added-second",
+    "90'",
+    "⏱️ ADDED TIME",
+    "FACTS:\nFourth official has announced 5 minutes of added time."
+  ],
+  [
+    "api-play-55988385-main",
+    "90+1'",
+    "⏳ PLAY DELAYED",
+    "FACTS:\nDelay in match because of an injury Adam Wharton (Crystal Palace)."
+  ],
+  [
+    "api-play-55988565-main",
+    "90+2'",
+    "▶️ PLAY RESUMES",
+    "FACTS:\nDelay over. They are ready to continue."
+  ],
+  [
+    "api-play-55989079-main",
+    "90+4'",
+    "🎯 SHOT OFF TARGET",
+    "FACTS:\nAttempt missed. Josh Acheampong (Chelsea) header from the centre of the box misses to the left. Assisted by Valentín Barco with a cross."
+  ],
+  [
+    "api-play-55989083-main",
+    "90+4'",
+    "⚽ GOAL — Chelsea",
+    "FACTS:\nScorer: #6 Levi Colwill\nAssist: #34 Josh Acheampong\nChelsea 1–1 Crystal Palace\nGoal! Chelsea 1, Crystal Palace 1. Levi Colwill (Chelsea) right footed shot from the centre of the box to the bottom left corner. Assisted by Josh Acheampong."
+  ],
+  [
+    "api-play-55989279-main",
+    "90+6'",
+    "🛡️ BLOCKED SHOT",
+    "FACTS:\nAttempt blocked. Cole Palmer (Chelsea) left footed shot from outside the box is blocked."
+  ],
+  [
+    "api-play-55989281-main",
+    "90+6'",
+    "🚩 CORNER",
+    "FACTS:\nCorner, Chelsea. Conceded by Quinten Timber."
+  ],
+  [
+    "api-play-55989289-main",
+    "90+6'",
+    "⚽ GOAL — Chelsea",
+    "FACTS:\nScorer: #41 Estêvão\nAssist: #4 Valentín Barco\nChelsea 2–1 Crystal Palace\nGoal! Chelsea 2, Crystal Palace 1. Estêvão (Chelsea) right footed shot from a difficult angle on the right to the bottom right corner. Assisted by Valentín Barco."
+  ],
+  [
+    "api-play-55989462-main",
+    "90+8'",
+    "🚫 OFFSIDE",
+    "FACTS:\nOffside, Crystal Palace. Daichi Kamada is caught offside."
+  ],
+  [
+    "api-phase-fulltime",
+    "FT",
+    "🏁 FULL-TIME",
+    "FACTS:\nMatch ends, Chelsea 2, Crystal Palace 1."
+  ],
+  [
+    "api-final",
+    "FT",
+    "📊 FINAL SCORE & STATISTICS",
+    "FACTS:\nChelsea 2–1 Crystal Palace\nScorers: 49' Jean-Philippe Mateta (Crystal Palace); 90+4' Levi Colwill (Chelsea); 90+6' Estêvão (Chelsea)\nPossession (%): 73.2–26.8\nShots: 24–9\nShots on target: 10–2\nBlocked shots: 7–3\nCorners: 12–1\nOffsides: 2–2\nFouls: 4–12\nYellow cards: 1–4\nRed cards: 0–0\nSaves: 1–8\nAccurate passes: 619–184\nPasses: 716–263\nAccurate crosses: 12–3\nCrosses: 37–8\nInterceptions: 3–12\nTackles: 15–13\nClearances: 11–48"
+  ]
+]

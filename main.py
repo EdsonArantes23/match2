@@ -1,5 +1,6 @@
-"""BLUECORE ESPN LIVE Lab — separate Telegram bot, Summary API test only."""
-import asyncio, hashlib, io, json, logging, os, re, sqlite3, time, zipfile
+"""BLUECORE ESPN LIVE Lab — separate Telegram bot, automatic multi-competition LIVE."""
+import asyncio, hashlib, html, io, json, logging, os, re, sqlite3, time, zipfile
+from collections import Counter
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -9,7 +10,8 @@ from telegram.error import RetryAfter, BadRequest, NetworkError
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 import espn_page as ep
 import espn_api as api
-VERSION='1.0.2 ESPN API LIVE Lab'
+import espn_calendar as cal
+VERSION='1.2 ESPN API Auto LIVE'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -19,6 +21,8 @@ def render(ev,match,mid,test=False,source="Summary API / Play-by-Play"):
     _,minute,label,body=ev
     body=body.removeprefix('FACTS:\n')
     return ('🧪 HISTORICAL TEST\n' if test else '')+f'{minute} — {label}\n{match}\n\n{body}\n\n📡 ESPN | {source}\n{ep.commentary_url(mid)}'
+def format_html(text):
+    return '\n'.join('<b>'+html.escape(line,quote=False)+'</b>' if i==0 or re.match(r'^(?:Scorer:|Assist:|🟢 ON:|🔴 OFF:|[^:]+ \d+–\d+ [^:]+$)',line) else html.escape(line,quote=False) for i,line in enumerate(text.splitlines()))
 def safe_exc(e):
     if isinstance(e,httpx.HTTPStatusError): return 'HTTP '+str(e.response.status_code)
     if isinstance(e,ep.PageFormatError): return 'PageFormatError: '+str(e)
@@ -35,12 +39,35 @@ class Lab:
         CREATE TABLE IF NOT EXISTS matches(mid TEXT PRIMARY KEY,started TEXT,post_at REAL,closed INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS events(mid TEXT,card TEXT,topic INTEGER,body TEXT,revision TEXT,observed TEXT,state TEXT,msg_id INTEGER,sent_revision TEXT,sent_at TEXT,ord INTEGER,PRIMARY KEY(mid,card,topic));
         CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY AUTOINCREMENT,utc TEXT,kind TEXT,mid TEXT,detail TEXT);
+        CREATE TABLE IF NOT EXISTS event_identity(mid TEXT,card TEXT,signature TEXT,seq INTEGER,PRIMARY KEY(mid,card));
+        CREATE TABLE IF NOT EXISTS event_alias(mid TEXT,alias TEXT,card TEXT,PRIMARY KEY(mid,alias));
         '''); self.db.commit()
         # A crash during send has unknown delivery status. Never silently resend.
-        self.run("UPDATE events SET state='uncertain' WHERE state='sending'")
+        self.run("UPDATE events SET state=CASE WHEN msg_id IS NULL THEN 'uncertain' ELSE 'pending' END WHERE state='sending'")
+        # Preserve already-sent match history; don't replay on deployment.
+        if self.get('stability_edition')!='1':
+            self.run("UPDATE matches SET closed=1 WHERE mid IN (SELECT mid FROM events WHERE card='api-final' AND state='sent') AND post_at IS NOT NULL")
+            self.set('stability_edition',1)
         if self.get('api_edition')!='1':
             self.set('enabled',0); self.set('api_edition',1)
-        self.wake=asyncio.Event(); self.send_wake=asyncio.Event(); self.net_lock=asyncio.Lock(); self.tasks=[]; self.next_cal=0; self.last='Ожидает запуска'; self.last_send=0
+        if self.get('auto_edition')!='1':
+            # Older Manual Lab versions cached a different fixture schema. Only the
+            # rebuildable calendar is migrated; match/event history remains untouched.
+            for row in self.db.execute('SELECT mid,data FROM fixtures').fetchall():
+                try:
+                    f=json.loads(row['data'])
+                    if not all(k in f for k in ('mid','league','ts','status','home','away','competition')): self.run('DELETE FROM fixtures WHERE mid=?',(row['mid'],))
+                except (ValueError,TypeError): self.run('DELETE FROM fixtures WHERE mid=?',(row['mid'],))
+            oldpin=self.get('pin')
+            if oldpin:
+                self.set('previous_pin',oldpin)
+                # Preserve a still-open v1.1 match until it closes; don't pin future matches.
+                if self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=0',(oldpin,)).fetchone():
+                    self.run('INSERT OR IGNORE INTO fixtures VALUES(?,?)',(oldpin,json.dumps(dict(mid=oldpin,league='eng.1',home='Chelsea',away='Opponent',ts=None,status='in',competition='Premier League'))))
+                self.set('pin','')
+            self.set('auto_edition',1)
+        self.calendar_lock=asyncio.Lock(); self.calendar_wake=asyncio.Event(); self.next_scoreboards=0; self.due={}
+        self.wake=asyncio.Event(); self.send_wake=asyncio.Event(); self.net_lock=asyncio.Lock(); self.tasks=[]; self.next_cal=0; self.last='Ожидает запуска'; self.last_send=0; self.next_poll=0
         if not self.get('topic') and os.getenv('ESPN_THREAD_ID','').isdigit():
             v=int(os.environ['ESPN_THREAD_ID']);
             if self.valid_topic(v): self.set('topic',v)
@@ -56,9 +83,11 @@ class Lab:
     def allowed(self,u): return u.effective_user and u.effective_user.id==self.admin and u.effective_chat.type=='private'
     def status(self):
         counts=dict(self.db.execute('SELECT state,count(*) FROM events GROUP BY state').fetchall())
-        return f'🔴 BLUECORE {VERSION}\nИсточник: ESPN Summary API / Play-by-Play\nLIVE: {"включён" if self.enabled() else "выключен"}\nТема: {self.get("topic","не задана")} (основная тема {self.protected} защищена)\nИнтервал: {self.get("interval","30")} сек.\nМатч: {self.get("pin") or "Не задан (нужен gameId)"}\nРазрешение: {"подтверждено" if authorized() else "не подтверждено"}\nОчередь: {counts}\n{self.last}'
+        mode=(self.get('pin')+' / '+self.get('pin_league','eng.1')) if self.get('pin') else 'Автоматически'
+        nxt=self.next_fixture(); nextline=(nxt['home']+' vs '+nxt['away']+' | '+cal.msk(nxt['ts'])+' | '+(nxt['league'] or 'лига не определена')) if nxt else 'пока не найден'
+        return f'🔴 BLUECORE {VERSION}\nИсточник: ESPN Summary API / Play-by-Play\nLIVE: {"включён" if self.enabled() else "выключен"}\nТема: {self.get("topic","не задана")} (основная тема {self.protected} защищена)\nИнтервал: {self.get("interval","30")} сек.\nМатч: {mode}\nБлижайший: {nextline}\nРазрешение: {"подтверждено" if authorized() else "не подтверждено"}\nОчередь: {counts}\nКалендарь: {self.get("calendar_status","ожидает обновления")}\n{self.last}'
     def menu(self):
-        rows=[('🟢 LIVE выключить' if self.enabled() else '🔴 LIVE включить','toggle'),('📌 Тема ESPN LIVE','topic'),('⏱ Интервал','interval'),('🎯 ID матча ESPN','pin'),('🌐 Проверить ESPN API','probe'),('🧪 Архив API TXT','test'),('🧪 Архив Manual TXT','manual_test'),('📥 Экспорт LIVE ZIP','export'),('🔄 Статус','status')]
+        rows=[('🟢 LIVE выключить' if self.enabled() else '🔴 LIVE включить','toggle'),('📌 Тема ESPN LIVE','topic'),('⏱ Интервал','interval'),('🎯 Матч: Авто / ID + лига','pin'),('📅 Календарь матчей','fixtures'),('🔄 Обновить календарь','calendar'),('🌐 Проверить ESPN API','probe'),('🧪 Архив API TXT','test'),('🧪 Архив Manual TXT','manual_test'),('📥 Экспорт LIVE ZIP','export'),('🔄 Статус','status')]
         return InlineKeyboardMarkup([[InlineKeyboardButton(t,callback_data=k)] for t,k in rows])
     async def page(self,client,url,kind,mid=''):
         if not authorized(): raise PermissionError('Authorization not confirmed')
@@ -87,9 +116,19 @@ class Lab:
             self.log('REQUEST_ERROR',mid,kind+' '+safe_exc(e)); raise
     def ingest(self,page,mid,expected=None,now=None):
         now=time.time() if now is None else now
-        ev,state,match,kickoff=api.decode(page,mid)
+        mode=self.get('key_mode_'+mid)
+        if not mode:
+            mode='legacy' if self.db.execute("SELECT 1 FROM events WHERE mid=? AND card LIKE 'api-comment-%' LIMIT 1",(mid,)).fetchone() else 'stable'
+            self.set('key_mode_'+mid,mode)
+        legacy=mode=='legacy'
+        identities={}
+        ev,state,match,kickoff=api.decode(page,mid,legacy_keys=legacy,identities=identities)
         row=self.db.execute('SELECT * FROM matches WHERE mid=?',(mid,)).fetchone()
         if row and row['closed']: return 0
+        was_post=bool(row and row['post_at'] is not None)
+        if was_post and state!='post': self.log('STALE_STATE',mid,'post -> live ignored'); return 0
+        if was_post and now-row['post_at']>=1800:
+            self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('CLOSED',mid,'30 min after first post state'); return 0
         if self.db.execute("SELECT 1 FROM events WHERE mid=? AND card NOT LIKE 'api-%'",(mid,)).fetchone():
             raise ep.PageFormatError('Existing Manual events for this match; use a separate test database/topic')
         if state=='post' and not row:
@@ -100,11 +139,24 @@ class Lab:
         if state=='post': self.run('UPDATE matches SET post_at=COALESCE(post_at,?) WHERE mid=?',(now,mid))
         topic=int(self.get('topic','0')); new=0
         if not self.valid_topic(topic): raise ValueError('Invalid topic')
+        # A commentary row may arrive without a play ID, then gain one or receive a corrected ID.
+        # Only reconcile a unique matching signature when the earlier key is absent from this snapshot.
+        aliases={r[0]:r[1] for r in self.db.execute('SELECT alias,card FROM event_alias WHERE mid=?',(mid,))}
+        current={aliases.get(e[0],e[0]) for e in ev}; counts=Counter(v[0] for v in identities.values()); used=set()
         for order,event in enumerate(ev):
-            card=event[0]; text=render(event,match,mid); rev=digest(text); observed=utc()
+            rawkey=event[0]; card=aliases.get(rawkey,rawkey); ident=identities.get(rawkey)
+            if not legacy and ident and not self.db.execute('SELECT 1 FROM events WHERE mid=? AND card=? AND topic=?',(mid,card,topic)).fetchone() and counts[ident[0]]==1:
+                candidates=[r[0] for r in self.db.execute('SELECT card,seq FROM event_identity WHERE mid=? AND signature=? AND ABS(seq-?)<=2',(mid,*ident)) if r[0] not in current and r[0] not in used and (r[1]==ident[1] or 'fallback-' in r[0] or 'fallback-' in rawkey)]
+                if len(candidates)==1:
+                    card=candidates[0]; self.run('INSERT OR REPLACE INTO event_alias VALUES(?,?,?)',(mid,rawkey,card)); self.log('RECONCILED',mid,rawkey+' -> '+card)
+            if card in used: continue
+            used.add(card)
+            text=render(event,match,mid); rev=digest(text); observed=utc()
             if len(text.encode('utf-16-le'))//2>4096:
                 self.log('OVERSIZE',mid,card); continue
             old=self.db.execute('SELECT * FROM events WHERE mid=? AND card=? AND topic=?',(mid,card,topic)).fetchone()
+            if was_post and not old and card!='api-final': continue
+            if ident: self.run('INSERT OR REPLACE INTO event_identity VALUES(?,?,?,?)',(mid,card,*ident))
             if old and old['revision']==rev: continue
             if old:
                 # Preserve uncertain sends for manual review; an edit uses the existing Telegram ID.
@@ -116,47 +168,170 @@ class Lab:
         self.log('POLL',mid,f'state={state} api={len(ev)} new={new}')
         if state=='post':
             post=self.db.execute('SELECT post_at FROM matches WHERE mid=?',(mid,)).fetchone()[0]
-            if now-post>=600: self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('CLOSED',mid,'10 min after first post state')
+            if now-post>=1800: self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('CLOSED',mid,'30 min after first post state')
         self.send_wake.set(); return new
+    def fixture_rows(self):
+        return [json.loads(r[0]) for r in self.db.execute('SELECT data FROM fixtures')]
+    def fixture_row(self,mid):
+        r=self.db.execute('SELECT data FROM fixtures WHERE mid=?',(mid,)).fetchone()
+        return json.loads(r[0]) if r else None
+    def save_fixture(self,r,now=None,notify=True):
+        now=time.time() if now is None else now
+        old=self.fixture_row(r['mid']); r=dict(r); mid=r['mid']
+        if old:
+            if not r['league']: r['league']=old.get('league','')
+            if r['status']=='unknown': r['status']=old['status']
+            # Never regress a completed match to pre/live due to stale calendar.
+            if old['status']=='post' and r['status'] in ('pre','in'): return
+            if old['status']=='in' and r['status']=='pre' and old['ts']==r['ts']: return
+        r['updated']=now
+        topic=int(self.get('topic','0'))
+        changes=[]
+        if old and old['status'] not in ('post','abandoned','cancelled'):
+            if old['ts']!=r['ts']: changes.append('Kick-off: '+cal.msk(old['ts'])+' → '+cal.msk(r['ts']))
+            if old['status']!=r['status'] and ({old['status'],r['status']} & {'postponed','cancelled','abandoned','suspended'}): changes.append('Status: '+old['status']+' → '+r['status'])
+        # Calendar notifications and cached fixture commit together, even across a restart.
+        with self.db:
+            self.db.execute('INSERT OR REPLACE INTO fixtures VALUES(?,?)',(mid,json.dumps(r,ensure_ascii=False)))
+            if changes and notify and self.enabled() and self.valid_topic(topic) and (r['ts'] is None or r['ts']>=now-21600 or old['ts'] is None or old['ts']>=now-21600):
+                card='api-fixture-'+str(time.time_ns()); body='📅 FIXTURE UPDATED\n'+r['home']+' vs '+r['away']+'\n'+r['competition']+'\n\n'+'\n'.join(changes)+'\n\n📡 ESPN | Calendar\n'+ep.commentary_url(mid)
+                self.db.execute('INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?)',(mid,card,topic,body,digest(body),utc(),'pending',None,None,None,0))
+        if changes: self.log('FIXTURE_CHANGED',mid,'; '.join(changes)); self.send_wake.set()
+    def next_fixture(self,now=None):
+        now=time.time() if now is None else now
+        rows=[r for r in self.fixture_rows() if r['status'] in ('pre','in') and r['ts'] is not None and r['ts']>=now-21600 and not self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=1',(r['mid'],)).fetchone()]
+        return min(rows,key=lambda r:r['ts'],default=None)
+    def calendar_text(self):
+        rows=sorted((r for r in self.fixture_rows() if r['status'] in ('pre','in','postponed','suspended') and (r['ts'] is None or r['ts']>=time.time()-21600)),key=lambda r:r['ts'] if r['ts'] is not None else float('inf'))
+        return '📅 ESPN — Chelsea fixtures\n'+(self.get('calendar_status') or 'Календарь ещё не обновлялся')+'\n\n'+('\n\n'.join(f"{cal.msk(r['ts'])} | {r['status']}\n{r['home']} vs {r['away']}\n{r['competition']} | {r['league'] or 'league unknown'} | ID {r['mid']}" for r in rows[:20]) or 'Нет известных предстоящих матчей. Это не подтверждает отсутствие матчей в ESPN.')
+    async def refresh_calendar(self,client,force=False):
+        async with self.calendar_lock:
+            now=time.time(); successes=[]; failures=[]; merged={}
+            async def fetch(url,hint,kind):
+                try:
+                    data=await self.page(client,url,kind)
+                    rows=cal.parse(data,hint)
+                    for r in rows:
+                        old=merged.get(r['mid'])
+                        # Team schedule wins future dates; scoreboard supplements missing
+                        # competitions and explicit live/final/suspension states.
+                        if not old or not old['league'] or r['status'] in ('in','post','postponed','cancelled','abandoned','suspended'):
+                            merged[r['mid']]=r
+                    successes.append(kind); self.log('CALENDAR_OK','',f'{kind}: Chelsea fixtures={len(rows)}')
+                    return rows
+                except asyncio.CancelledError: raise
+                except Exception as e:
+                    failures.append(kind+' '+safe_exc(e)); self.log('CALENDAR_ERROR','',failures[-1]); return None
+            allrows=await fetch(cal.schedule_url(),'','schedule_all')
+            # Supplement the team schedule with competition scoreboards, including live games
+            # and competitions omitted from the all-fixtures response. Stagger calls; never
+            # bypass an explicit provider denial or Retry-After.
+            if force or now>=self.next_scoreboards:
+                leagues=list(dict.fromkeys([*cal.LEAGUES,*(r['league'] for r in [*self.fixture_rows(),*merged.values()] if cal.valid_league(r.get('league')) and r['status'] in ('pre','in','postponed'))]))
+                for league in leagues:
+                    if self.get('blocked')=='1' or (not force and not self.enabled()): break
+                    await fetch(cal.scoreboard_url(league,now),league,'scoreboard '+league)
+                    await asyncio.sleep(.2)
+                self.next_scoreboards=time.time()+(900 if allrows is None or not allrows or any(not r['league'] for r in allrows) else 3600)
+            for r in merged.values(): self.save_fixture(r,now)
+            self.set('calendar_status',f'{utc()} | успешных: {len(successes)}, ошибок: {len(failures)}'+(' | '+', '.join(failures)[:350] if failures else ''))
+            if successes: self.set('calendar_last_ok',utc())
+            self.wake.set()
+            return successes,failures
+    async def calendar_loop(self):
+        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+            while True:
+                if self.enabled() and self.get('blocked')!='1' and time.time()>=self.next_cal:
+                    try: await self.refresh_calendar(client)
+                    except asyncio.CancelledError: raise
+                    except Exception as e: self.log('CALENDAR_ERROR','',safe_exc(e))
+                    r=self.next_fixture(); near=bool(r and r['ts']-time.time()<=10800)
+                    self.next_cal=time.time()+(300 if near else 900)
+                try: await asyncio.wait_for(self.calendar_wake.wait(),timeout=30)
+                except asyncio.TimeoutError: pass
+                self.calendar_wake.clear()
+    def candidates(self,now):
+        active=[]; rows={r['mid']:r for r in self.fixture_rows()}
+        for m in self.db.execute('SELECT * FROM matches WHERE closed=0').fetchall():
+            mid=m['mid']; r=rows.get(mid)
+            if m['post_at'] is not None and now-m['post_at']>=1800:
+                self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('CLOSED',mid,'30 min after final'); continue
+            if r and r['status'] in ('cancelled','abandoned'):
+                self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); continue
+            if r and r['status'] in ('postponed','suspended') and (r['ts'] is None or r['ts']>now+7200 or r['ts']<now-21600): continue
+            if r and r['ts'] is not None and r['ts']>now+7200: continue
+            if m['post_at'] is None and r and r['ts'] is not None and r['ts']<now-21600:
+                if r['ts']<now-86400 and r['status'] not in ('postponed','suspended'):
+                    self.run('UPDATE matches SET closed=1 WHERE mid=?',(mid,)); self.log('STALE_CLOSED',mid,'24h since kickoff without final state')
+                continue
+            if r and r['league']: active.append((mid,r['league']))
+        pin=self.get('pin')
+        if pin:
+            if self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=1',(pin,)).fetchone():
+                self.set('pin',''); self.log('AUTO_RESUME',pin,'manual match closed'); pin=''
+            else:
+                r=rows.get(pin)
+                if not r or r['status'] not in ('cancelled','abandoned'):
+                    if not r or (r['status'] not in ('postponed','suspended') and (r['ts'] is None or r['ts']<=now+7200)):
+                        active.append((pin,self.get('pin_league','eng.1')))
+                    return list(dict.fromkeys(active))
+                self.set('pin',''); self.log('AUTO_RESUME',pin,'manual match cancelled'); pin=''
+        for r in sorted(rows.values(),key=lambda x:x['ts'] or float('inf')):
+            if not r['league'] or r['status'] not in ('pre','in') or r['ts'] is None or not now-21600<=r['ts']<=now+7200: continue
+            if self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=1',(r['mid'],)).fetchone(): continue
+            active.append((r['mid'],r['league']))
+        # One request per game, even if it appears in multiple calendar feeds.
+        return list(dict(active).items())
     async def poll(self):
-        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0.2','Accept':'application/json'}) as client:
+        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
             while True:
                 if self.enabled() and self.get('blocked')!='1':
-                    try:
-                        mid=self.get('pin')
-                        if not mid: raise ep.PageFormatError('Set Premier League gameId first')
-                        if self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=1',(mid,)).fetchone():
-                            self.set('enabled',0); self.last='Матч закрыт; LIVE остановлен'
-                            # Drain pending messages before disabling: handled below by keeping LIVE enabled until queue empty.
-                            if self.db.execute("SELECT 1 FROM events WHERE mid=? AND state IN ('pending','sending')",(mid,)).fetchone(): self.set('enabled',1)
-                        else:
-                            data=await self.page(client,api.url(mid),'summary',mid)
-                            if self.enabled(): self.ingest(data,mid)
-                    except asyncio.CancelledError: raise
-                    except Exception as e:
-                        if self.get('blocked')!='1':
-                            self.last='Ошибка: '+safe_exc(e)
-                            if isinstance(e,(ValueError,KeyError,TypeError,AttributeError)):
-                                self.set('enabled',0); self.last+='; LIVE остановлен до проверки формата API'
-                            self.log('POLL_ERROR',self.get('pin'),self.last)
+                    now=time.time(); candidates=self.candidates(now)
+                    if not candidates:
+                        r=self.next_fixture(now)
+                        self.last='Ожидает следующего матча'+(f": {r['home']} vs {r['away']} | {cal.msk(r['ts'])} | {r['league']}" if r else '; календарь проверяется автоматически')
+                    for mid,league in candidates:
+                        if not self.enabled() or self.get('blocked')=='1': break
+                        if time.time()<self.due.get(mid,0): continue
+                        self.due[mid]=time.time()+int(self.get('interval','30'))
+                        try:
+                            data=await self.page(client,api.url(mid,league),'summary '+league,mid)
+                            if not self.enabled(): break
+                            r=cal.from_summary(data,mid,league)
+                            self.save_fixture(r)
+                            if r['status'] in ('postponed','cancelled','abandoned','suspended'):
+                                self.last=f"{r['home']} vs {r['away']} | {r['status']}"; self.due[mid]=time.time()+300; continue
+                            if r['status']=='pre' and r['ts'] is None:
+                                self.due[mid]=time.time()+900; continue
+                            self.ingest(data,mid)
+                            if r['status']=='pre' and (r['ts'] is None or r['ts']-time.time()>7200): self.due[mid]=time.time()+900
+                        except asyncio.CancelledError: raise
+                        except Exception as e:
+                            if self.get('blocked')!='1':
+                                self.last='Ошибка '+mid+': '+safe_exc(e)+'; автоматический повтор'
+                                self.log('POLL_ERROR',mid,self.last); self.due[mid]=time.time()+max(60,int(self.get('interval','30')))
+                                if isinstance(e,(ValueError,KeyError,TypeError,AttributeError)): self.due[mid]=time.time()+300
                 try: await asyncio.wait_for(self.wake.wait(),timeout=int(self.get('interval','30')))
                 except asyncio.TimeoutError: pass
                 self.wake.clear()
     async def deliver_one(self,bot):
         if not self.enabled(): return False
-        row=self.db.execute("SELECT * FROM events WHERE state='pending' AND topic=? AND mid=? AND card LIKE 'api-%' ORDER BY rowid LIMIT 1",(int(self.get('topic')),self.get('pin'))).fetchone()
+        # Do not replay old unsent match history after a prolonged outage.
+        cutoff=datetime.fromtimestamp(time.time()-7200,timezone.utc).isoformat(timespec='milliseconds')
+        self.run("UPDATE events SET state='expired' WHERE state='pending' AND observed<? AND (card LIKE 'api-fixture-%' OR mid IN (SELECT mid FROM matches WHERE closed=1))",(cutoff,))
+        row=self.db.execute("SELECT * FROM events WHERE state='pending' AND topic=? AND card LIKE 'api-%'  ORDER BY CASE WHEN body LIKE '% — ⚽ GOAL%' OR body LIKE '% — 🟥 RED CARD%' OR body LIKE '% — 📺 VAR%' THEN 0 WHEN card='api-final' OR body LIKE 'FT — %' THEN 3 ELSE 1 END,rowid LIMIT 1",(int(self.get('topic')),)).fetchone()
         if not row: return False
         key=(row['mid'],row['card'],row['topic']); delay=max(0,3.5-(time.monotonic()-self.last_send)); await asyncio.sleep(delay)
         if not self.enabled() or int(self.get('topic'))!=row['topic']: return False
         self.run("UPDATE events SET state='sending' WHERE mid=? AND card=? AND topic=?",key)
         try:
             if row['msg_id']:
-                try: await bot.edit_message_text(chat_id=self.group,message_id=row['msg_id'],text=row['body'],disable_web_page_preview=True)
+                try: await bot.edit_message_text(chat_id=self.group,message_id=row['msg_id'],text=format_html(row['body']),parse_mode='HTML',disable_web_page_preview=True)
                 except BadRequest as e:
                     if 'message is not modified' not in str(e).lower(): raise
                 mid=row['msg_id']
             else:
-                msg=await bot.send_message(chat_id=self.group,message_thread_id=row['topic'],text=row['body'],disable_web_page_preview=True); mid=msg.message_id
+                msg=await bot.send_message(chat_id=self.group,message_thread_id=row['topic'],text=format_html(row['body']),parse_mode='HTML',disable_web_page_preview=True); mid=msg.message_id
             self.run("UPDATE events SET msg_id=?,sent_revision=?,sent_at=?,state=CASE WHEN revision=? THEN 'sent' ELSE 'pending' END WHERE mid=? AND card=? AND topic=?",(mid,row['revision'],utc(),row['revision'],*key)); self.log('EDITED' if row['msg_id'] else 'SENT',row['mid'],f"{row['card']} telegram={mid}")
         except RetryAfter as e:
             self.run("UPDATE events SET state='pending' WHERE mid=? AND card=? AND topic=?",key); self.log('FLOOD_WAIT',row['mid'],str(e.retry_after)); await asyncio.sleep(e.retry_after.total_seconds()+1 if hasattr(e.retry_after,'total_seconds') else float(e.retry_after)+1)
@@ -171,7 +346,7 @@ class Lab:
                 try: await asyncio.wait_for(self.send_wake.wait(),timeout=3)
                 except asyncio.TimeoutError: pass
                 self.send_wake.clear()
-    async def start(self,app): self.tasks=[asyncio.create_task(self.poll()),asyncio.create_task(self.sender(app.bot))]; self.log('START','',VERSION)
+    async def start(self,app): self.tasks=[asyncio.create_task(self.poll()),asyncio.create_task(self.calendar_loop()),asyncio.create_task(self.sender(app.bot))]; self.log('START','',VERSION)
     async def stop(self,app):
         for t in self.tasks: t.cancel()
         await asyncio.gather(*self.tasks,return_exceptions=True); self.db.close()
@@ -180,7 +355,7 @@ class Lab:
     def export(self):
         data=io.BytesIO()
         with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
-            for table in ('journal','events','matches','fixtures'):
+            for table in ('journal','events','matches','fixtures','event_identity','event_alias'):
                 rows=[dict(r) for r in self.db.execute('SELECT * FROM '+table)]
                 z.writestr(table+'.jsonl','\n'.join(json.dumps(r,ensure_ascii=False) for r in rows))
             z.writestr('report.txt',self.status()+'\nUTC: '+utc()+'\nObserved timestamps are not provider publication timestamps. Uncertain = delivery not confirmed.\n')
@@ -195,21 +370,34 @@ class Lab:
             elif not authorized(): await reply('Для LIVE требуется разрешение на автоматизированное получение и публикацию ESPN.'); return
             elif self.get('blocked')=='1': await reply('Запросы остановлены после отказа API. Проверьте разрешение и Retry-After. Команда /unblock только после устранения причины.'); return
             elif not self.valid_topic(int(self.get('topic','0'))): await reply('Укажите отдельную тему ESPN.'); return
-            elif not self.get('pin'): await reply('Укажите gameId матча АПЛ.'); return
-            else: self.set('enabled',1); self.next_cal=0
-            self.wake.set(); self.send_wake.set()
+            else: self.set('enabled',1); self.next_cal=0; self.due.clear()
+            self.wake.set(); self.calendar_wake.set(); self.send_wake.set()
         elif a in ('topic','interval','pin'):
             if self.enabled() and a!='interval': await reply('Сначала выключите LIVE.'); return
-            c.user_data['action']=a; await reply({'topic':'Введите ID отдельной темы ESPN (не основная тема).','interval':'Введите 30–300 секунд.','pin':'Введите ESPN gameId матча АПЛ.'}[a]); return
+            c.user_data['action']=a; await reply({'topic':'Введите ID отдельной темы ESPN (не основная тема).','interval':'Введите 30–300 секунд.','pin':'Введите auto для автоматического режима или gameId и код турнира через пробел (например 401879213 eng.1). Один ID — АПЛ, либо лига из календаря.'}[a]); return
+        elif a=='fixtures': await reply(self.calendar_text()[:3900]); return
+        elif a=='calendar':
+            if not authorized(): await reply('Требуется разрешение на использование ESPN API.'); return
+            if self.enabled():
+                self.next_cal=0; self.next_scoreboards=0; self.calendar_wake.set(); await reply('Обновление запрошено. Смотрите календарь и статус.'); return
+            async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+                await self.refresh_calendar(client,force=True)
+            await reply(self.calendar_text()[:3900]); return
         elif a=='probe':
             if not authorized(): await reply('Проверка API требует подтверждённого разрешения на использование данных ESPN.'); return
             if self.enabled(): await reply('LIVE уже идёт; смотрите статус и отчёт.'); return
-            if not self.get('pin'): await reply('Сначала укажите gameId матча АПЛ.'); return
             try:
-                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.0.2','Accept':'application/json'}) as client:
-                    mid=self.get('pin'); data=await self.page(client,api.url(mid),'summary_probe',mid)
+                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+                    mid=self.get('pin'); league=self.get('pin_league','eng.1')
+                    if not mid:
+                        await self.refresh_calendar(client,force=True)
+                        r=min((x for x in self.fixture_rows() if x['league'] and x['status'] in ('pre','in') and x['ts'] is not None and x['ts']>=time.time()-21600 and not self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=1',(x['mid'],)).fetchone()),key=lambda x:x['ts'],default=None)
+                        if not r: await reply(self.calendar_text()[:3900]); return
+                        mid,league=r['mid'],r['league']
+                    data=await self.page(client,api.url(mid,league),'summary_probe',mid)
+                    r=cal.from_summary(data,mid,league); self.save_fixture(r,notify=False)
                     ev,state,match,kickoff=api.decode(data,mid)
-                    line=f'{match} | ID {mid} | HTTP 200 | API events {len(ev)} | state={state} | kickoff {datetime.fromtimestamp(kickoff,timezone.utc).isoformat()}'
+                    line=f'{match} | {league} | ID {mid} | HTTP 200 | API events {len(ev)} | state={state} | kickoff {cal.msk(kickoff)}'
                     self.last=line; self.log('PROBE_OK',mid,line)
                     await reply(line+'\nБез публикации в группу. HTTP 200 не гарантирует LIVE.'); return
             except Exception as e:
@@ -228,12 +416,18 @@ class Lab:
         if a not in ('topic','interval','pin'): return
         if self.enabled() and a!='interval': await u.message.reply_text('Сначала выключите LIVE.'); return
         if a=='pin':
-            if not re.fullmatch(r'\d{1,15}',v): await u.message.reply_text('Некорректный ID'); return
+            if v.casefold() in ('auto','авто'):
+                self.set('pin',''); self.next_cal=0; self.due.clear(); self.calendar_wake.set(); self.wake.set(); await u.message.reply_text(self.status(),reply_markup=self.menu()); return
+            parts=v.lower().split()
+            if len(parts) not in (1,2) or not re.fullmatch(r'\d{1,15}',parts[0]): await u.message.reply_text('Некорректный ID. Формат: gameId league или auto'); return
+            v=parts[0]; cached=self.fixture_row(v); league=parts[1] if len(parts)==2 else (cached or {}).get('league') or 'eng.1'
+            if not cal.valid_league(league): await u.message.reply_text('Некорректный код турнира'); return
         elif not v.isdigit() or (a=='topic' and not self.valid_topic(int(v))) or (a=='interval' and not 30<=int(v)<=300): await u.message.reply_text('Некорректное значение. Основная тема защищена.'); return
         # Do not silently move a partially sent match to a different topic.
         if a=='topic' and self.db.execute('SELECT 1 FROM matches WHERE closed=0').fetchone() and self.get('topic') and v!=self.get('topic'): await u.message.reply_text('Нельзя менять тему во время незакрытого матча.'); return
-        if a=='pin' and v and self.db.execute('SELECT 1 FROM matches WHERE closed=0 AND mid<>?',(v,)).fetchone(): await u.message.reply_text('Предыдущий матч ещё не закрыт.'); return
-        self.set(a,v); self.wake.set(); await u.message.reply_text(self.status(),reply_markup=self.menu())
+        if a=='pin' and any(mid!=v for mid,_ in self.candidates(time.time()) if self.db.execute('SELECT 1 FROM matches WHERE mid=? AND closed=0',(mid,)).fetchone()): await u.message.reply_text('Предыдущий матч ещё не закрыт.'); return
+        if a=='pin': self.set('pin_league',league)
+        self.set(a,v); self.due.clear(); self.wake.set(); await u.message.reply_text(self.status(),reply_markup=self.menu())
     async def unblock(self,u,c):
         if not self.allowed(u): return
         if c.args!=['confirm'] or not authorized(): await u.message.reply_text('После устранения причины отказа и окончания Retry-After: /unblock confirm. LIVE останется выключенным.'); return
