@@ -11,7 +11,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 import espn_page as ep
 import espn_api as api
 import espn_calendar as cal
-VERSION='1.2 ESPN API Auto LIVE'
+VERSION='1.2.1 ESPN API Auto LIVE — Calendar Fix'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -106,6 +106,13 @@ class Lab:
                     except (ValueError,TypeError,OverflowError): pass
                     self.set('blocked_until',until); self.last=f'ESPN HTTP {r.status_code}: остановлено. Retry-After: {r.headers.get("Retry-After", "—")}. Не повторять без проверки разрешения.'
                 if r.status_code==202: raise ep.PageFormatError("HTTP 202: no usable Summary response; requests stopped")
+                if r.status_code==400 and kind.startswith(('schedule','scoreboard')):
+                    # Only bounded provider error fields; never store raw response or headers.
+                    try:
+                        err=r.json(); detail=next((str(err[k]) for k in ('message','detail','error','code') if isinstance(err.get(k),(str,int))), '') if isinstance(err,dict) else ''
+                        detail=re.sub(r'https?://\S+','[url]',detail)
+                        if detail: self.log('CALENDAR_HTTP400',mid,kind+' | '+ ' '.join(detail.split())[:240])
+                    except ValueError: pass
                 r.raise_for_status()
                 if r.status_code!=200: raise ep.PageFormatError("Expected HTTP 200 from Summary API")
                 if len(r.content)>8_000_000: raise ValueError('Response too large')
@@ -207,39 +214,63 @@ class Lab:
     async def refresh_calendar(self,client,force=False):
         async with self.calendar_lock:
             now=time.time(); successes=[]; failures=[]; merged={}
+            try: coverage=json.loads(self.get('calendar_coverage','{}'))
+            except (ValueError,TypeError): coverage={}
             async def fetch(url,hint,kind):
                 try:
                     data=await self.page(client,url,kind)
                     rows=cal.parse(data,hint)
                     for r in rows:
                         old=merged.get(r['mid'])
-                        # Team schedule wins future dates; scoreboard supplements missing
-                        # competitions and explicit live/final/suspension states.
+                        # Team schedule wins future dates; explicit live/final/suspension states override.
                         if not old or not old['league'] or r['status'] in ('in','post','postponed','cancelled','abandoned','suspended'):
                             merged[r['mid']]=r
                     successes.append(kind); self.log('CALENDAR_OK','',f'{kind}: Chelsea fixtures={len(rows)}')
-                    return rows
+                    return rows,None
                 except asyncio.CancelledError: raise
                 except Exception as e:
-                    failures.append(kind+' '+safe_exc(e)); self.log('CALENDAR_ERROR','',failures[-1]); return None
-            allrows=await fetch(cal.schedule_url(),'','schedule_all')
-            # Supplement the team schedule with competition scoreboards, including live games
-            # and competitions omitted from the all-fixtures response. Stagger calls; never
-            # bypass an explicit provider denial or Retry-After.
+                    failures.append(kind+' '+safe_exc(e)); self.log('CALENDAR_ERROR','',failures[-1]); return None,e
+            allrows,_=await fetch(cal.schedule_url(),'','schedule_all')
+            # Persist the working all-team feed immediately, even if a supplemental request fails.
+            for r in merged.values(): self.save_fixture(r,now)
             if force or now>=self.next_scoreboards:
                 leagues=list(dict.fromkeys([*cal.LEAGUES,*(r['league'] for r in [*self.fixture_rows(),*merged.values()] if cal.valid_league(r.get('league')) and r['status'] in ('pre','in','postponed'))]))
                 for league in leagues:
                     if self.get('blocked')=='1' or (not force and not self.enabled()): break
-                    await fetch(cal.scoreboard_url(league,now),league,'scoreboard '+league)
+                    # The all-team schedule worked on Bothost; use the same endpoint family per league.
+                    rows,err=await fetch(cal.schedule_url(league),league,'schedule '+league)
+                    method='schedule'; detail=''
+                    if rows is None or not rows:
+                        if self.get('blocked')=='1' or (not force and not self.enabled()): break
+                        await asyncio.sleep(.2)
+                        # Short bounded date range instead of the rejected 16-day / limit=500 query.
+                        score,score_err=await fetch(cal.scoreboard_url(league,now),league,'scoreboard '+league)
+                        if isinstance(score_err,httpx.HTTPStatusError) and score_err.response.status_code==400 and self.get('blocked')!='1' and (force or self.enabled()):
+                            await asyncio.sleep(.2)
+                            score,score_err=await fetch(cal.scoreboard_url(league,now,True),league,'scoreboard_day '+league)
+                            method='scoreboard_day'
+                        else: method='scoreboard_7d'
+                        if score is not None:
+                            rows=score if rows is None else rows+score
+                            if err is None: method='schedule+'+method
+                        elif rows is not None:
+                            method='schedule'; detail='scoreboard: '+safe_exc(score_err)
+                        else: detail=safe_exc(score_err)
+                    coverage[league]={'ok':rows is not None,'method':method,'count':len(rows) if rows is not None else 0,'checked':utc(),'detail':detail}
                     await asyncio.sleep(.2)
                 self.next_scoreboards=time.time()+(900 if allrows is None or not allrows or any(not r['league'] for r in allrows) else 3600)
+                self.set('calendar_coverage',json.dumps(coverage,ensure_ascii=False))
             for r in merged.values(): self.save_fixture(r,now)
-            self.set('calendar_status',f'{utc()} | успешных: {len(successes)}, ошибок: {len(failures)}'+(' | '+', '.join(failures)[:350] if failures else ''))
+            full=sum(1 for v in coverage.values() if v.get('ok') and v.get('method','').startswith('schedule'))
+            limited=sum(1 for v in coverage.values() if v.get('ok') and not v.get('method','').startswith('schedule'))
+            bad=[k for k,v in coverage.items() if not v.get('ok')]
+            last_check=max((v.get('checked','') for v in coverage.values()),default='—')
+            self.set('calendar_status',f'{utc()} | основной: {"OK" if allrows is not None else "ошибка"} | турниры: {full} календарь, {limited} ограниченный поиск, {len(bad)} ошибок, {max(0,len(cal.LEAGUES)-len(coverage))} не проверено | проверка турниров: {last_check} | запросы OK: {len(successes)}, ошибок: {len(failures)}'+(' | недоступны: '+', '.join(bad) if bad else '')+(' | '+', '.join(failures)[:200] if failures else ''))
             if successes: self.set('calendar_last_ok',utc())
             self.wake.set()
             return successes,failures
     async def calendar_loop(self):
-        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2.1','Accept':'application/json'}) as client:
             while True:
                 if self.enabled() and self.get('blocked')!='1' and time.time()>=self.next_cal:
                     try: await self.refresh_calendar(client)
@@ -283,7 +314,7 @@ class Lab:
         # One request per game, even if it appears in multiple calendar feeds.
         return list(dict(active).items())
     async def poll(self):
-        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+        async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2.1','Accept':'application/json'}) as client:
             while True:
                 if self.enabled() and self.get('blocked')!='1':
                     now=time.time(); candidates=self.candidates(now)
@@ -358,6 +389,7 @@ class Lab:
             for table in ('journal','events','matches','fixtures','event_identity','event_alias'):
                 rows=[dict(r) for r in self.db.execute('SELECT * FROM '+table)]
                 z.writestr(table+'.jsonl','\n'.join(json.dumps(r,ensure_ascii=False) for r in rows))
+            z.writestr('calendar_coverage.json',self.get('calendar_coverage','{}'))
             z.writestr('report.txt',self.status()+'\nUTC: '+utc()+'\nObserved timestamps are not provider publication timestamps. Uncertain = delivery not confirmed.\n')
             z.writestr('LIVE.txt','\n\n'+'\n\n'.join(f"{r['observed']} | {r['sent_at']} | {r['state']}\n{r['body']}" for r in self.db.execute('SELECT * FROM events ORDER BY rowid')))
         data.seek(0); return data
@@ -380,14 +412,14 @@ class Lab:
             if not authorized(): await reply('Требуется разрешение на использование ESPN API.'); return
             if self.enabled():
                 self.next_cal=0; self.next_scoreboards=0; self.calendar_wake.set(); await reply('Обновление запрошено. Смотрите календарь и статус.'); return
-            async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+            async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2.1','Accept':'application/json'}) as client:
                 await self.refresh_calendar(client,force=True)
             await reply(self.calendar_text()[:3900]); return
         elif a=='probe':
             if not authorized(): await reply('Проверка API требует подтверждённого разрешения на использование данных ESPN.'); return
             if self.enabled(): await reply('LIVE уже идёт; смотрите статус и отчёт.'); return
             try:
-                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2','Accept':'application/json'}) as client:
+                async with httpx.AsyncClient(timeout=20,follow_redirects=False,headers={'User-Agent':'BLUECORE-ESPN-Lab/1.2.1','Accept':'application/json'}) as client:
                     mid=self.get('pin'); league=self.get('pin_league','eng.1')
                     if not mid:
                         await self.refresh_calendar(client,force=True)

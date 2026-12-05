@@ -29,12 +29,15 @@ def league_from(obj):
         v=re.sub(r'^\d{4}(?:[-–]\d{2,4})?\s+','',str(obj.get(key,'')).strip()).casefold()
         if v in ALIASES: return ALIASES[v]
     return ''
-def schedule_url(): return BASE+'all/teams/363/schedule?'+urlencode({'fixture':'true','limit':200})
-def scoreboard_url(league,now):
+def schedule_url(league='all'):
+    if league!='all' and not valid_league(league): raise PageFormatError('Invalid league slug')
+    return BASE+league+'/teams/363/schedule?'+urlencode({'fixture':'true','limit':200})
+def scoreboard_url(league,now,single_day=False):
     if not valid_league(league): raise PageFormatError('Invalid league slug')
     dt=datetime.fromtimestamp(now,timezone.utc)
-    dates=(dt-timedelta(days=1)).strftime('%Y%m%d')+'-'+(dt+timedelta(days=14)).strftime('%Y%m%d')
-    return BASE+league+'/scoreboard?'+urlencode({'dates':dates,'limit':500})
+    dates=dt.strftime('%Y%m%d') if single_day else (dt-timedelta(days=1)).strftime('%Y%m%d')+'-'+(dt+timedelta(days=5)).strftime('%Y%m%d')
+    params={'dates':dates} if single_day else {'dates':dates,'limit':100}
+    return BASE+league+'/scoreboard?'+urlencode(params)
 def timestamp(v):
     try:
         d=datetime.fromisoformat(str(v).replace('Z','+00:00'))
@@ -70,10 +73,14 @@ def parse(data,hint=''):
     root=(data.get('leagues') or [])
     root=root[0] if len(root)==1 and isinstance(root[0],dict) else None
     # The all-competitions response may advertise a single unrelated league at root; ignore it.
-    rows={}
+    rows={}; mismatched=0
+    if hint and root and league_from(root) and league_from(root)!=hint:
+        raise PageFormatError('Calendar league mismatch: '+league_from(root)+' != '+hint)
     for e in data['events']:
         r=fixture(e,hint,root if hint else None)
+        if r and hint and r['league']!=hint: mismatched+=1; continue
         if r: rows[r['mid']]=r
+    if mismatched and not rows: raise PageFormatError('Calendar returned another competition')
     return list(rows.values())
 def from_summary(data,mid,hint):
     h=data.get('header') or {}; r=fixture(h,hint,h.get('league'))

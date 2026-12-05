@@ -60,6 +60,34 @@ class AutoTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200,json={'events':[]})
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client: ok,errors=await self.lab.refresh_calendar(client,force=True)
         self.assertTrue(ok); self.assertTrue(errors); self.assertEqual(self.lab.candidates(self.now),[('3','eng.fa')]); self.assertTrue(self.lab.enabled())
+    async def test_http400_calendar_recovery(self):
+        calls=[]
+        def handler(req):
+            calls.append(str(req.url)); path=req.url.path
+            if '/all/' in path: return httpx.Response(200,json={'events':[sample(1,'eng.1',self.now+86400)]})
+            if '/uefa.champions/' in path and '/schedule' in path: return httpx.Response(200,json={'events':[sample(2,'uefa.champions',self.now+3600)]})
+            if '/eng.fa/' in path and '/schedule' in path: return httpx.Response(400,json={'message':'invalid query'})
+            if '/eng.fa/' in path and '/scoreboard' in path:
+                if '-' in req.url.params.get('dates',''): return httpx.Response(400,json={'message':'invalid range'})
+                return httpx.Response(200,json={'events':[sample(3,'eng.fa',self.now+7200)]})
+            return httpx.Response(200,json={'events':[]})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            ok,errors=await self.lab.refresh_calendar(client,force=True)
+            self.assertTrue(self.lab.enabled()); self.assertEqual(self.lab.next_fixture()['mid'],'2')
+            self.assertEqual(self.lab.fixture_row('3')['league'],'eng.fa'); self.assertEqual(self.lab.fixture_row('1')['league'],'eng.1')
+            cov=json.loads(self.lab.get('calendar_coverage')); self.assertEqual(cov['eng.fa']['method'],'scoreboard_day'); self.assertTrue(cov['eng.fa']['ok'])
+            self.assertTrue(any('HTTP 400' in e for e in errors)); self.assertFalse(any('limit=500' in u for u in calls))
+            before=len(calls); await self.lab.refresh_calendar(client); self.assertEqual(len(calls),before+1)
+            self.assertEqual(json.loads(self.lab.get('calendar_coverage')),cov)
+    def test_calendar_reject_wrong_league(self):
+        with self.assertRaises(cal.PageFormatError): cal.parse({'events':[sample(1,'eng.1',self.now)]},'uefa.champions')
+        with self.assertRaises(cal.PageFormatError): cal.parse({'events':[],'leagues':[{'slug':'eng.1'}]},'eng.fa')
+    async def test_all_400_keeps_cached_fixtures(self):
+        self.lab.save_fixture(cal.fixture(sample(1,'eng.1',self.now+86400)))
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req:httpx.Response(400))) as client:
+            ok,errors=await self.lab.refresh_calendar(client,force=True)
+        self.assertFalse(ok); self.assertTrue(errors); self.assertTrue(self.lab.enabled()); self.assertEqual(self.lab.next_fixture()['mid'],'1')
+        self.assertEqual(sum(not v['ok'] for v in json.loads(self.lab.get('calendar_coverage')).values()),len(cal.LEAGUES))
     async def test_denial_stops_all(self):
         calls=[]
         def handler(req): calls.append(req); return httpx.Response(429,headers={'Retry-After':'1200'})
