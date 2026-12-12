@@ -11,7 +11,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 import espn_page as ep
 import espn_api as api
 import espn_calendar as cal
-VERSION='1.2.3 ESPN API Auto LIVE — Restart protection'
+VERSION='1.2.4 ESPN API Auto LIVE'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -22,6 +22,8 @@ def render(ev,match,mid,test=False,source="Summary API / Play-by-Play"):
     body=body.removeprefix('FACTS:\n')
     return ('🧪 HISTORICAL TEST\n' if test else '')+f'{minute} — {label}\n{match}\n\n{body}\n\n📡 ESPN | {source}\n{ep.commentary_url(mid)}'
 def format_html(text):
+    # Strip the internal source footer only at Telegram delivery. Keep revision hashes stable.
+    text = text.partition('\n\n📡 ESPN | ')[0].rstrip()
     return '\n'.join('<b>'+html.escape(line,quote=False)+'</b>' if i==0 or re.match(r'^(?:Scorer:|Assist:|🟢 ON:|🔴 OFF:|[^:]+ \d+–\d+ [^:]+$)',line) else html.escape(line,quote=False) for i,line in enumerate(text.splitlines()))
 def safe_exc(e):
     if isinstance(e,httpx.HTTPStatusError): return 'HTTP '+str(e.response.status_code)
