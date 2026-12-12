@@ -11,7 +11,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 import espn_page as ep
 import espn_api as api
 import espn_calendar as cal
-VERSION='1.2.2 ESPN API Auto LIVE — Chronological delivery'
+VERSION='1.2.3 ESPN API Auto LIVE — Restart protection'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -86,6 +86,12 @@ class Lab:
         '''); self.db.commit()
         # A crash during send has unknown delivery status. Never silently resend.
         self.run("UPDATE events SET state=CASE WHEN msg_id IS NULL THEN 'uncertain' ELSE 'pending' END WHERE state='sending'")
+        # A new process must never drain old live posts before the first poll.
+        self.live_floor={}
+        self.active_live=set()
+        self.run("""UPDATE events SET state='history' WHERE state='pending'
+            AND msg_id IS NULL AND card LIKE 'api-%' AND card NOT LIKE 'api-fixture-%'
+""")
         # Preserve already-sent match history; don't replay on deployment.
         if self.get('stability_edition')!='1':
             self.run("UPDATE matches SET closed=1 WHERE mid IN (SELECT mid FROM events WHERE card='api-final' AND state='sent') AND post_at IS NOT NULL")
@@ -188,6 +194,11 @@ class Lab:
         if state=='post': self.run('UPDATE matches SET post_at=COALESCE(post_at,?) WHERE mid=?',(now,mid))
         topic=int(self.get('topic','0')); new=0
         if not self.valid_topic(topic): raise ValueError('Invalid topic')
+        session=(mid,topic)
+        baseline=state!='pre' and session not in self.live_floor
+        if state=='in': self.active_live.add(session)
+        floor=self.live_floor.get(session,-2)
+        boundary=-2
         # A commentary row may arrive without a play ID, then gain one or receive a corrected ID.
         # Only reconcile a unique matching signature when the earlier key is absent from this snapshot.
         aliases={r[0]:r[1] for r in self.db.execute('SELECT alias,card FROM event_alias WHERE mid=?',(mid,))}
@@ -204,15 +215,35 @@ class Lab:
             if len(text.encode('utf-16-le'))//2>4096:
                 self.log('OVERSIZE',mid,card); continue
             old=self.db.execute('SELECT * FROM events WHERE mid=? AND card=? AND topic=?',(mid,card,topic)).fetchone()
+            clock=match_clock({'body':text,'card':card})
+            if clock is not None: boundary=max(boundary,clock)
             if was_post and not old and card!='api-final': continue
             if ident: self.run('INSERT OR REPLACE INTO event_identity VALUES(?,?,?,?)',(mid,card,*ident))
+            if old and old['state']=='history' and state=='pre' and clock==-1:
+                self.run("UPDATE events SET state='pending',observed=? WHERE mid=? AND card=? AND topic=?",(observed,mid,card,topic))
+                old=self.db.execute('SELECT * FROM events WHERE mid=? AND card=? AND topic=?',(mid,card,topic)).fetchone()
+            if old and old['state'] in ('history','expired'): continue
             if old and old['revision']==rev: continue
             if old:
                 # Preserve uncertain sends for manual review; an edit uses the existing Telegram ID.
                 newstate='uncertain' if old['state']=='uncertain' else 'sending' if old['state']=='sending' else 'pending'
                 self.run("UPDATE events SET body=?,revision=?,observed=CASE WHEN state='pending' THEN observed ELSE ? END,state=? WHERE mid=? AND card=? AND topic=?",(text,rev,observed,newstate,mid,card,topic)); self.log('UPDATED',mid,card)
             else:
-                self.run('INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?)',(mid,card,topic,text,rev,observed,'pending',None,None,None,order)); self.log('OBSERVED',mid,card); new+=1
+                historical=baseline or (clock is not None and clock<floor)
+                if state=='post' and session in self.active_live and card=='api-final':
+                    historical=False
+                status='history' if historical else 'pending'
+                self.run('INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?)',(mid,card,topic,text,rev,observed,status,None,None,None,order))
+                if not historical:
+                    self.log('OBSERVED',mid,card)
+                    new+=1
+        if state=='pre':
+            self.live_floor[session]=-2
+        elif baseline:
+            # A blank response during a restart is not a reliable snapshot.
+            if boundary>=0:
+                self.live_floor[session]=boundary
+            self.log('RESTART_BASELINE',mid,f'topic={topic} events={len(ev)} clock={boundary}')
         self.last=f'{match} | {state} | API: {len(ev)} | новых: {new} | {utc()}'
         self.log('POLL',mid,f'state={state} api={len(ev)} new={new}')
         if state=='post':
