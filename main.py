@@ -11,7 +11,7 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 import espn_page as ep
 import espn_api as api
 import espn_calendar as cal
-VERSION='1.2.4 ESPN API Auto LIVE'
+VERSION='1.2.6 ESPN API Auto LIVE'
 ROOT=Path(__file__).resolve().parent
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
@@ -50,6 +50,24 @@ def match_clock(row):
     if m: return int(m[1])*100+1+min(96,int(m[2] or 0))
     return None
 
+def live_action(row, frontier):
+    """Only a strictly earlier match clock is late. Sequence is a tie breaker."""
+    clock=match_clock(row)
+    if clock is None or clock>=frontier:
+        return 'send'
+    return 'correct' if important_event(row) else 'merge'
+
+
+def important_event(row):
+    header=row['body'].splitlines()[0]
+    if re.search(r'GOAL|VAR|CARD|SUBSTITUTION|PENALTY|SHOOTOUT|FULL-TIME|FINAL SCORE',header):
+        return True
+    if re.search(r'\b(?:penalty (?:awarded|conceded|saved|missed|won|kick)|wins a penalty|concedes a penalty|sent off|red card|yellow card|goal disallowed|goal overturned|var decision)\b',
+                 row['body'].partition('\n\n')[2],re.I):
+        return True
+    return False
+
+
 def timeline(rows):
     # ESPN sequence breaks ties. Untimed commentary follows its preceding play.
     keys={}
@@ -78,6 +96,7 @@ class Lab:
         self.path=Path(os.getenv('DATA_DIR','espn_data')); self.path.mkdir(parents=True,exist_ok=True)
         self.db=sqlite3.connect(self.path/'espn_lab.sqlite3'); self.db.row_factory=sqlite3.Row; self.db.execute('PRAGMA journal_mode=WAL')
         self.db.executescript('''CREATE TABLE IF NOT EXISTS late_updates(mid TEXT,card TEXT,topic INTEGER,PRIMARY KEY(mid,card,topic));
+        CREATE TABLE IF NOT EXISTS refused_edits(mid TEXT,topic INTEGER,msg_id INTEGER,PRIMARY KEY(mid,topic,msg_id));
         CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT);
         CREATE TABLE IF NOT EXISTS fixtures(mid TEXT PRIMARY KEY,data TEXT);
         CREATE TABLE IF NOT EXISTS matches(mid TEXT PRIMARY KEY,started TEXT,post_at REAL,closed INTEGER DEFAULT 0);
@@ -224,6 +243,9 @@ class Lab:
             if old and old['state']=='history' and state=='pre' and clock==-1:
                 self.run("UPDATE events SET state='pending',observed=? WHERE mid=? AND card=? AND topic=?",(observed,mid,card,topic))
                 old=self.db.execute('SELECT * FROM events WHERE mid=? AND card=? AND topic=?',(mid,card,topic)).fetchone()
+            if old and old['state']=='late_skipped':
+                if was_post or old['revision']==rev or not important_event({'body':text}): continue
+                self.log('IMPORTANT_REVISION',mid,card)
             if old and old['state'] in ('history','expired'): continue
             if old and old['revision']==rev: continue
             if old:
@@ -420,6 +442,48 @@ class Lab:
                 try: await asyncio.wait_for(self.wake.wait(),timeout=int(self.get('interval','30')))
                 except asyncio.TimeoutError: pass
                 self.wake.clear()
+    def compose(self, members):
+        blocks=[]
+        for part in sorted(members,key=lambda r:(match_clock(r) is None,match_clock(r),r['ord'])):
+            text=part['body'].partition('\n\n📡 ESPN | ')[0].rstrip()
+            key=(part['mid'],part['card'],part['topic'])
+            if self.db.execute('SELECT 1 FROM late_updates WHERE mid=? AND card=? AND topic=?',key).fetchone():
+                marked=text.replace('\n',' — ↩️ Late correction\n',1)
+                if len(marked.encode('utf-16-le'))<=8192: text=marked
+            lines=text.splitlines()
+            if blocks and len(lines)>2 and lines[1]==match_name:
+                del lines[1]
+            elif not blocks:
+                match_name=lines[1] if len(lines)>1 else ''
+            blocks.append('\n'.join(lines))
+        if len('\n\n'.join(blocks).encode('utf-16-le'))>8192: return None
+        return '\n\n'.join(map(format_html,blocks))
+
+    def merge_target(self,event,rows):
+        game,topic=event['mid'],event['topic']
+        blocked={r[0] for r in self.db.execute('SELECT msg_id FROM refused_edits WHERE mid=? AND topic=?',(game,topic))}
+        corrections={r[0] for r in self.db.execute('SELECT card FROM late_updates WHERE mid=? AND topic=?',(game,topic))}
+        groups={}
+        for r in rows:
+            if r['msg_id'] and r['card'] not in corrections and match_clock(r) is not None:
+                groups.setdefault(r['msg_id'],[]).append(r)
+        clock=match_clock(event)
+        if clock<=0 or clock>=50000: return None
+        # A block may grow only within the gap between its neighbours.
+        ids=sorted(groups)
+        options=[]
+        for i,msg in enumerate(ids):
+            parts=groups[msg]
+            if msg in blocked or any(r['state'] not in ('sent','pending') for r in parts): continue
+            if i and max(map(match_clock,groups[ids[i-1]]))>clock: continue
+            if i+1<len(ids) and min(map(match_clock,groups[ids[i+1]]))<clock: continue
+            times=list(map(match_clock,parts))
+            if min(times)<=0 or max(times)>=50000 or any(t in (4598,4599,4600,9100,10598,10600,12098) for t in times): continue
+            if self.compose(parts+[event]) is None: continue
+            rank=0 if clock in times else 1 if max(times)<clock else 2
+            options.append((rank,-msg,msg))
+        return min(options)[2] if options else None
+
     async def deliver_one(self,bot):
         if not self.enabled(): return False
         # Do not replay old unsent match history after a prolonged outage.
@@ -444,34 +508,69 @@ class Lab:
                 AND e.card LIKE 'api-%' AND e.card NOT LIKE 'api-fixture-%'
                 ORDER BY seq,e.rowid""",(game,topic)).fetchall()
             ordered=timeline(rows)
-            idx=next(i for i,r in enumerate(ordered) if r['state']=='pending' and not r['msg_id'])
-            candidate=ordered[idx]
+            clocks=[match_clock(r) for r in rows if r['msg_id']]
+            frontier=max((t for t in clocks if t is not None),default=-2)
+            candidate=None
+            for event in ordered:
+                if event['state']!='pending' or event['msg_id']: continue
+                action=live_action(event,frontier)
+                if action=='merge':
+                    target=self.merge_target(event,rows)
+                    if target is not None:
+                        # Keep a durable edit target even if the request times out.
+                        self.run("UPDATE events SET msg_id=? WHERE mid=? AND card=? AND topic=?",(target,game,event['card'],topic))
+                        candidate=dict(event,msg_id=target)
+                        break
+                    self.run("UPDATE events SET state='late_skipped' WHERE mid=? AND card=? AND topic=?",(game,event['card'],topic))
+                    self.log('NO_EDIT_TARGET',game,event['card'])
+                    continue
+                candidate=event
+                break
+            if candidate is None: continue
             header=candidate['body'].splitlines()[0]
             wait=any(t in header for t in ('HALF-TIME','FULL-TIME','PLAY RESUMES'))
             if 'FREE KICK' in header and candidate['card'].endswith('-free-kick'):
                 wait=not any(r['card']==candidate['card'][:-10]+'-main' for r in rows)
+            if action in ('correct','merge') or any(r['state']=='pending' and not r['msg_id'] and
+                    re.search(r'GOAL|RED CARD|VAR|PENALTY|FINAL SCORE',r['body'].splitlines()[0]) for r in rows):
+                wait=False
             if wait and time.time()-datetime.fromisoformat(candidate['observed']).timestamp()<min(32,int(self.get('interval','30'))+2):
                 continue
             row=candidate
-            if any(r['msg_id'] for r in ordered[idx+1:]):
+            if action=='correct':
                 self.run('INSERT OR IGNORE INTO late_updates VALUES(?,?,?)',(game,row['card'],topic))
             break
         if row is None: return False
         key=(row['mid'],row['card'],topic)
-        body=row['body']
-        if self.db.execute('SELECT 1 FROM late_updates WHERE mid=? AND card=? AND topic=?',key).fetchone():
-            marked=body.replace('\n',' — ↩️ Late update\n',1)
-            if len(marked.encode('utf-16-le'))<=8192: body=marked
+        members=[row]
+        if row['msg_id']:
+            members=self.db.execute("SELECT * FROM events WHERE mid=? AND topic=? AND msg_id=? ORDER BY ord,rowid",(row['mid'],topic,row['msg_id'])).fetchall()
+        formatted=self.compose(members)
+        if formatted is None:
+            self.run("UPDATE events SET state='edit_oversize' WHERE mid=? AND card=? AND topic=?",key)
+            self.log('EDIT_OVERSIZE',row['mid'],row['card'])
+            return True
         self.run("UPDATE events SET state='sending' WHERE mid=? AND card=? AND topic=?",key)
         try:
             if row['msg_id']:
-                try: await bot.edit_message_text(chat_id=self.group,message_id=row['msg_id'],text=format_html(body),parse_mode='HTML',disable_web_page_preview=True)
+                try: await bot.edit_message_text(chat_id=self.group,message_id=row['msg_id'],text=formatted,parse_mode='HTML',disable_web_page_preview=True)
                 except BadRequest as e:
-                    if 'message is not modified' not in str(e).lower(): raise
+                    if 'message is not modified' not in str(e).lower():
+                        with self.db:
+                            self.db.execute("INSERT OR IGNORE INTO refused_edits VALUES(?,?,?)",(row['mid'],topic,row['msg_id']))
+                            self.db.execute("""UPDATE events SET state=CASE WHEN sent_revision IS NULL THEN 'pending' ELSE 'edit_failed' END,
+                                msg_id=CASE WHEN sent_revision IS NULL THEN NULL ELSE msg_id END
+                                WHERE mid=? AND topic=? AND msg_id=? AND state IN ('sending','pending')""",(row['mid'],topic,row['msg_id']))
+                        self.log('EDIT_REFUSED',row['mid'],row['card'])
+                        return True
                 mid=row['msg_id']
             else:
-                msg=await bot.send_message(chat_id=self.group,message_thread_id=row['topic'],text=format_html(body),parse_mode='HTML',disable_web_page_preview=True); mid=msg.message_id
-            self.run("UPDATE events SET msg_id=?,sent_revision=?,sent_at=?,state=CASE WHEN revision=? THEN 'sent' ELSE 'pending' END WHERE mid=? AND card=? AND topic=?",(mid,row['revision'],utc(),row['revision'],*key)); self.log('EDITED' if row['msg_id'] else 'SENT',row['mid'],f"{row['card']} telegram={mid}")
+                msg=await bot.send_message(chat_id=self.group,message_thread_id=row['topic'],text=formatted,parse_mode='HTML',disable_web_page_preview=True); mid=msg.message_id
+            with self.db:
+                for part in members:
+                    self.db.execute("UPDATE events SET msg_id=?,sent_revision=?,sent_at=?,state=CASE WHEN revision=? THEN 'sent' ELSE 'pending' END WHERE mid=? AND card=? AND topic=?",(mid,part['revision'],utc(),part['revision'],part['mid'],part['card'],topic))
+            kind='LATE_MERGED' if row['msg_id'] and not row['sent_revision'] else 'EDITED' if row['msg_id'] else 'SENT'
+            self.log(kind,row['mid'],f"{row['card']} telegram={mid}")
         except RetryAfter as e:
             self.run("UPDATE events SET state='pending' WHERE mid=? AND card=? AND topic=?",key); self.log('FLOOD_WAIT',row['mid'],str(e.retry_after)); await asyncio.sleep(e.retry_after.total_seconds()+1 if hasattr(e.retry_after,'total_seconds') else float(e.retry_after)+1)
         except asyncio.CancelledError: raise
@@ -494,7 +593,7 @@ class Lab:
     def export(self):
         data=io.BytesIO()
         with zipfile.ZipFile(data,'w',zipfile.ZIP_DEFLATED) as z:
-            for table in ('journal','events','matches','fixtures','event_identity','event_alias'):
+            for table in ('journal','events','matches','fixtures','event_identity','event_alias','late_updates','refused_edits'):
                 rows=[dict(r) for r in self.db.execute('SELECT * FROM '+table)]
                 z.writestr(table+'.jsonl','\n'.join(json.dumps(r,ensure_ascii=False) for r in rows))
             z.writestr('calendar_coverage.json',self.get('calendar_coverage','{}'))
