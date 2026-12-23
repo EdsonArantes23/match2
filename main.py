@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import httpx
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, InputFile
 from telegram.error import RetryAfter, BadRequest, NetworkError
@@ -11,8 +12,22 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Mess
 import espn_page as ep
 import espn_api as api
 import espn_calendar as cal
-VERSION='1.2.6 ESPN API Auto LIVE'
+VERSION='1.2.7 ESPN API Auto LIVE'
 ROOT=Path(__file__).resolve().parent
+
+LONDON = ZoneInfo('Europe/London')
+
+def uk_time(ts):
+    if ts is None:
+        return 'TBC'
+    return datetime.fromtimestamp(ts, LONDON).strftime('%d.%m.%Y %H:%M UK')
+
+def public_fixture_text(text):
+    # Previous releases may have left time changes queued in UTC+03:00.
+    def convert(m):
+        dt = datetime.strptime(m[1], '%d.%m.%Y %H:%M').replace(tzinfo=timezone.utc)
+        return uk_time(dt.timestamp() - 3*3600)
+    return re.sub(r'(\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}) MSK\b', convert, text)
 
 def utc(): return datetime.now(timezone.utc).isoformat(timespec='milliseconds')
 def authorized(): return os.getenv('ESPN_COMMENTARY_AUTHORIZED')=='1'
@@ -292,7 +307,7 @@ class Lab:
         topic=int(self.get('topic','0'))
         changes=[]
         if old and old['status'] not in ('post','abandoned','cancelled'):
-            if old['ts']!=r['ts']: changes.append('Kick-off: '+cal.msk(old['ts'])+' → '+cal.msk(r['ts']))
+            if old['ts']!=r['ts']: changes.append('Kick-off: '+uk_time(old['ts'])+' → '+uk_time(r['ts']))
             if old['status']!=r['status'] and ({old['status'],r['status']} & {'postponed','cancelled','abandoned','suspended'}): changes.append('Status: '+old['status']+' → '+r['status'])
         # Calendar notifications and cached fixture commit together, even across a restart.
         with self.db:
@@ -446,6 +461,8 @@ class Lab:
         blocks=[]
         for part in sorted(members,key=lambda r:(match_clock(r) is None,match_clock(r),r['ord'])):
             text=part['body'].partition('\n\n📡 ESPN | ')[0].rstrip()
+            if part['card'].startswith('api-fixture-'):
+                text=public_fixture_text(text)
             key=(part['mid'],part['card'],part['topic'])
             if self.db.execute('SELECT 1 FROM late_updates WHERE mid=? AND card=? AND topic=?',key).fetchone():
                 marked=text.replace('\n',' — ↩️ Late correction\n',1)
